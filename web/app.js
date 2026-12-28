@@ -76,6 +76,19 @@ function problemaTel(v){
   if(n===11&&d[2]!=='9')return 'Telefone com 11 números, mas fixo tem 10 com o DDD. Parece que sobra um.';
   return n===10||n===11?'':`Telefone com ${n} número${n===1?'':'s'}. O certo, com o DDD, é 11 (celular) ou 10 (fixo).`;
 }
+// endereço que abre a conversa no aplicativo do WhatsApp (o normal ou o Beta), sem passar pelo navegador.
+// '' = não dá para ter certeza do número
+function linkZap(v){
+  const m=/^\((\d\d)\) (\d{4,5})-(\d{4})$/.exec(arrumaTel(v));
+  return m&&!problemaTel(m[0])?'whatsapp://send?phone=55'+m[1]+m[2]+m[3]:'';
+}
+const iconeZap='<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iZap"/></svg>';
+function mostraZap(){
+  const url=linkZap(campoTel.value), b=$('#bZap');
+  if(url)b.href=url;else b.removeAttribute('href');
+}
+let indoZap=0; // abrir o aplicativo não é sair da página: não pergunta das alterações não salvas
+addEventListener('click',e=>{if(e.target.closest?.('a.zap[href]'))indoZap=performance.now()+1500});
 const mostraAvisoTel=()=>{$('#avisoTel').textContent=problemaTel(campoTel.value)};
 campoTel.onfocus=()=>setTimeout(()=>{if(campoTel.value===DDD)campoTel.setSelectionRange(9,9)}); // continua depois do DDD
 campoTel.onchange=()=>poeTel();
@@ -195,7 +208,7 @@ const mesesAbertos=new Set();
 let atualFechado=false; // a pessoa minimizou a aba do mês atual
 let mesVisto=''; // o mês em que a lista foi montada: quando vira, ela é refeita sozinha
 const virouMes=()=>!$('#vLista').hidden&&mesVisto!==hoje().slice(0,7);
-const linhaOS=o=>`<tr data-n="${esc(o.num)}" data-s="${esc(situacao(o))}" class="${MARCAS.filter(k=>o[k]).join(' ')}" title="${esc(MARCAS.filter(k=>o[k]).map(k=>CAMPOS[k]).join(' e '))}" tabindex="0"><td>${esc(o.num)}</td><td>${esc(data(o.data))}</td><td>${esc(o.cliente)}</td><td>${esc(o.telefone)}</td><td>${esc(o.tecnico||'—')}</td><td>${esc(equipamento(o))}</td><td>${esc(brl(Number(o.total_centavos)||0))}</td><td>${prazoCurto(o)}</td><td><span title="${esc(data(o.saida))}">${esc(diaMes(o.saida))}</span></td><td><span class="st ${esc(situacao(o))}">${esc(SITUACOES[situacao(o)]||o.status)}</span>${o.prioridade?'<b class="urgente" role="img" aria-label="Prioridade">!</b>':''}${o.reentrada?' <span class="st reentrada">Re-entrada</span>':''}${o.garantia?' <span class="st garantia">Garantia</span>':''}${o.expresso?' <span class="st expresso">Balcão expresso</span>':''}</td></tr>`;
+const linhaOS=o=>`<tr data-n="${esc(o.num)}" data-s="${esc(situacao(o))}" class="${MARCAS.filter(k=>o[k]).join(' ')}" title="${esc(MARCAS.filter(k=>o[k]).map(k=>CAMPOS[k]).join(' e '))}" tabindex="0"><td>${esc(o.num)}</td><td>${esc(data(o.data))}</td><td>${esc(o.cliente)}</td><td><span class="tel">${esc(o.telefone)}${linkZap(o.telefone)?`<a class="zap" href="${esc(linkZap(o.telefone))}" title="Abrir a conversa no WhatsApp" aria-label="WhatsApp de ${esc(o.cliente)}">${iconeZap}</a>`:''}</span></td><td>${esc(o.tecnico||'—')}</td><td>${esc(equipamento(o))}</td><td>${esc(brl(Number(o.total_centavos)||0))}</td><td>${prazoCurto(o)}</td><td><span title="${esc(data(o.saida))}">${esc(diaMes(o.saida))}</span></td><td><span class="st ${esc(situacao(o))}">${esc(SITUACOES[situacao(o)]||o.status)}</span>${o.prioridade?'<b class="urgente" role="img" aria-label="Prioridade">!</b>':''}${o.reentrada?' <span class="st reentrada">Re-entrada</span>':''}${o.garantia?' <span class="st garantia">Garantia</span>':''}${o.expresso?' <span class="st expresso">Balcão expresso</span>':''}</td></tr>`;
 const abaMes=m=>`<tr class="mes"><td colspan="10"><button type="button" data-mes="${esc(m.mes)}" aria-expanded="${!!(m.os||m.aberta)}"><i></i>${esc(nomeMes(m.mes))}${m.atual?' (mês atual)':''}<b>${esc(m.quantidade)} OS</b></button></td></tr>`+(m.os||[]).map(linhaOS).join('');
 let listaNaTela='';
 async function listar(){
@@ -286,6 +299,7 @@ $('#busca').onkeydown=async e=>{
   }catch(erro){if(p===pedido)avisa('Não foi possível buscar. '+erro.message,'erro')}
 };
 $('#lista tbody').onclick=e=>{
+  if(e.target.closest('a.zap'))return; // vai para o WhatsApp, não abre a OS
   const mes=e.target.closest('[data-mes]')?.dataset.mes, n=e.target.closest('tr')?.dataset.n;
   if(mes){
     if(mes===mesVisto)atualFechado=!atualFechado;
@@ -480,6 +494,7 @@ function problemaValor(t){
   return leValor(t)!==null?'':(t.length>30?t.slice(0,30)+'…':t)+': não entendi este valor. Escreva um só, até 99.999.999,99. Exemplo: 1.250,50';
 }
 function valida(){
+  mostraZap();
   for(const k of Object.keys(CAMPOS)){
     const el=fOS.elements[k], t=k==='telefone'?limpa(k,el.value):el.value.trim(), maximo=k==='relato'||k==='interno'?20000:5000;
     el.setCustomValidity(el.required&&!t?(k==='tecnico'?'Escolha o técnico.':k==='atendente'?'Escolha o atendente.':'Preencha este campo.')
@@ -1506,6 +1521,6 @@ async function vigia(){
 setInterval(vigia,4000);
 document.addEventListener('visibilitychange',()=>{mostraData();vigia()});
 window.addEventListener('focus',()=>{mostraData();vigia()});
-window.onbeforeunload=e=>{if(sujo()||ocupado){e.preventDefault();e.returnValue='1'}};
+window.onbeforeunload=e=>{if(performance.now()>indoZap&&(sujo()||ocupado)){e.preventDefault();e.returnValue='1'}};
 preencher(null);
 vigia();

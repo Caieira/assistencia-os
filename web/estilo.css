@@ -59,7 +59,12 @@ label{display:flex;flex-direction:column;font-size:12px;font-weight:600;gap:3px;
 .fantasma.tem{display:flex}.fantasma>*{flex:none;font:inherit}.fantasma i{color:transparent}.fantasma b{color:#7d879b}
 .completa:not([hidden]){position:absolute;top:100%;left:0;z-index:20;max-width:100%;margin-top:3px;display:flex;align-items:center;gap:8px;padding:7px 10px;text-align:left;text-transform:uppercase;font-size:14px;font-weight:600;background:#e8eefb;border:1px solid #0b4db3;border-radius:8px;color:#0a2f6b;box-shadow:0 6px 18px rgba(10,47,107,.2)}
 .completa span{min-width:0;overflow-wrap:anywhere;white-space:normal}.completa kbd{flex:none;padding:2px 7px;font:600 12px Bahnschrift,"DIN Alternate","Segoe UI",Arial,sans-serif;text-transform:none;background:#0b4db3;color:#fff;border-radius:5px}
-.comBotao{display:flex;gap:4px}.comBotao select{flex:1;min-width:0}.comBotao button{padding:0 12px;font-size:18px;line-height:1}
+.comBotao{display:flex;gap:4px}.comBotao :is(select,input){flex:1;min-width:0}
+.zap{display:inline-flex;align-items:center;justify-content:center;flex:none;color:#128c4a;border-radius:8px}.zap svg{width:20px;height:20px;fill:currentColor}
+.zap[href]:hover{background:#d9f5e4}.zap:not([href]){opacity:.3;color:#4a5570}
+#bZap{width:38px;border:1px solid #c3cde0;background:#fff}
+#lista .tel{display:inline-flex;align-items:center;gap:2px;max-width:100%}#lista .zap{padding:5px;margin:-5px 0}
+.comBotao button{padding:0 12px;font-size:18px;line-height:1}
 input,select,textarea{padding:8px 10px;font:14px Bahnschrift,"DIN Alternate","Segoe UI",Arial,sans-serif;border:1px solid #d3dbe9;border-radius:8px;width:100%;color:#1c1e21;background:#fff;transition:border-color .15s,box-shadow .15s,background .15s}
 #vOS input:not([name=senha]),#vOS textarea:not([name=interno]),#funcNome,#aparNome,#lista td:nth-child(5),#vLoja [name=aviso],#vLoja [name=atencao]{text-transform:uppercase}
 input::placeholder,textarea::placeholder{text-transform:none;color:#8a95ab}
@@ -74,7 +79,7 @@ table{width:100%;border-collapse:collapse}
 #vLista,#vOS,#vLoja,#vLogs{max-width:1160px;margin-left:auto;margin-right:auto} /* em tela larga, as informações não se afastam */
 #vLista{container:lista/inline-size}
 #lista{background:#fff;table-layout:fixed}
-#lista th:nth-child(1){width:52px}#lista th:nth-child(2){width:90px}#lista th:nth-child(4){width:128px}#lista th:nth-child(5){width:100px}#lista th:nth-child(7){width:102px}#lista th:nth-child(8),#lista th:nth-child(9){width:60px}#lista th:nth-child(10){width:222px}
+#lista th:nth-child(1){width:52px}#lista th:nth-child(2){width:90px}#lista th:nth-child(4){width:148px}#lista th:nth-child(5){width:100px}#lista th:nth-child(7){width:102px}#lista th:nth-child(8),#lista th:nth-child(9){width:60px}#lista th:nth-child(10){width:222px}
 #filtros button[aria-pressed=true]{background:#0a2f6b;border-color:#0a2f6b;color:#fff}
 .venceu{color:#b3261e;font-weight:700}.vence{color:#8a4b00;font-weight:700}
 .st{display:inline-block;padding:1px 9px;border-radius:20px;font-size:13px;font-weight:600;white-space:nowrap;background:#e6e8ec;color:#3d4350}
@@ -201,6 +206,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
   fieldset{padding:10px}
   input,select,textarea,output:is(#data,#saida){font-size:16px} /* menor que isso, o iPhone dá zoom sozinho ao tocar no campo */
   button{min-height:40px}
+  #bZap{width:52px}#lista .zap{padding:9px 14px;margin:-9px 0}#lista .zap svg{width:24px;height:24px}
   .foto button,#itens button{min-height:36px}
   .colValor{width:112px}.colX{width:44px}
   #origem{grid-column:span 12}

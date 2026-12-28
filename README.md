@@ -9,6 +9,7 @@ Só usa Python 3 (biblioteca padrão) e SQLite no servidor, e HTML, CSS e JavaSc
 ## O que faz
 - Ordens de serviço com cliente, equipamento, itens, valor somado sozinho, fotos e estado do aparelho.
 - Etapas: em andamento, aguardando aprovação, aguardando peças, aguardando retirada, concluído e cancelado. Cancelar pede o motivo.
+- WhatsApp: um ícone ao lado do telefone abre a conversa no aplicativo instalado, sem o WhatsApp Web.
 - Marcas de prioridade, de serviço feito na hora (balcão expresso), de garantia e de re-entrada, quando o aparelho volta com problema.
 - As OS finalizadas de cada mês ficam em uma aba fechada; a do mês atual vem aberta.
 - Busca por número, nome ou telefone, e filtros por etapa, período e técnico.
