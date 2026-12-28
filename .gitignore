@@ -1,0 +1,17 @@
+# dados do programa: nunca enviar
+*.db
+*.db-*
+*.json
+*.xls
+*.xlsx
+*.pdf
+*.log
+*.lock
+fotos/
+backups/
+PC-SERVIDOR.txt
+
+# atualizações
+versao-anterior-*/
+nova-versao/
+__pycache__/

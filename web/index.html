@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistência OS</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/estilo.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <button type="button" id="marca" title="Voltar ao início e limpar os filtros" aria-label="Assistência OS: voltar ao início"></button>
+  <h1>Ordens de Serviço</h1>
+  <input id="busca" type="search" placeholder="🔍 Buscar por nº da OS, nome ou telefone" aria-label="Buscar OS" autocomplete="off">
+</header>
+<div id="faixas">
+  <div id="semConexao" class="faixa erro" role="alert" hidden>Sem conexão com o servidor. O que você digitou continua na tela: não feche esta página e salve de novo quando a conexão voltar.</div>
+  <div id="telaNova" class="faixa alerta" role="alert" hidden>O programa foi atualizado. Salve o que estiver fazendo e aperte F5.</div>
+  <div id="mudou" class="faixa alerta" role="alert" hidden></div>
+</div>
+<div id="corpo">
+<aside id="lateral">
+  <nav id="menu" aria-label="Menu">
+    <button type="button" id="bNova" class="p">+ Nova OS</button>
+    <button type="button" id="bLista" aria-current>Lista de OS</button>
+    <button type="button" id="bFiltros" aria-expanded="false" aria-controls="filtros">Filtros</button>
+    <button type="button" id="bLoja">Configurações</button>
+    <button type="button" id="bExp">Backup</button>
+    <button type="button" id="bLogs">Logs</button>
+  </nav>
+  <section id="filtros" aria-label="Filtros da lista">
+    <div class="grupo">
+      <label>Ordenar por<select id="fOrdem"><option value="">Mais novas</option><option value="antigas">Mais antigas</option><option value="maior">Maior valor</option><option value="menor">Menor valor</option><option value="prazo">Prazo de entrega</option><option value="cliente">Cliente (A a Z)</option></select></label>
+    </div>
+    <div class="grupo" id="etapas" role="group" aria-label="Etapa">
+      <h2>Etapa</h2>
+        <button type="button" data-f="" aria-pressed="true"><i class="st"></i>Todas<b></b></button>
+        <button type="button" data-f="sem_tecnico" aria-pressed="false"><i class="st sem_tecnico"></i>Sem técnico<b></b></button>
+        <button type="button" data-f="andamento" aria-pressed="false"><i class="st andamento"></i>Em andamento<b></b></button>
+        <button type="button" data-f="aprovacao" aria-pressed="false"><i class="st aprovacao"></i>Aguardando aprovação<b></b></button>
+        <button type="button" data-f="pecas" aria-pressed="false"><i class="st pecas"></i>Aguardando peças<b></b></button>
+        <button type="button" data-f="retirada" aria-pressed="false"><i class="st retirada"></i>Aguardando retirada<b></b></button>
+        <button type="button" data-f="concluido" aria-pressed="false"><i class="st concluido"></i>Concluído<b></b></button>
+        <button type="button" data-f="cancelado" aria-pressed="false"><i class="st cancelado"></i>Cancelado<b></b></button>
+    </div>
+    <div class="grupo" id="atencao" role="group" aria-label="Destaques">
+      <h2>Destaques</h2>
+      <button type="button" data-a="prioridade" aria-pressed="false">Prioridade<b></b></button>
+      <button type="button" data-a="atrasadas" aria-pressed="false">Prazo vencido<b></b></button>
+      <button type="button" data-a="hoje" aria-pressed="false">Entregar hoje<b></b></button>
+      <button type="button" data-a="paradas" aria-pressed="false">Sem retirar há 90 dias<b></b></button>
+      <button type="button" data-a="expresso" aria-pressed="false">Balcão expresso<b></b></button>
+      <button type="button" data-a="reentrada" aria-pressed="false">Re-entrada<b></b></button>
+    </div>
+    <div class="grupo">
+      <h2>Período de abertura</h2>
+      <label>De<input type="date" id="fDe" min="2000-01-01" max="2099-12-31"></label>
+      <label>Até<input type="date" id="fAte" min="2000-01-01" max="2099-12-31"></label>
+      <div id="periodos"><button type="button" data-p="hoje">Hoje</button><button type="button" data-p="semana">7 dias</button><button type="button" data-p="mes">Este mês</button><button type="button" data-p="passado">Mês passado</button></div>
+    </div>
+    <div class="grupo">
+      <h2>Mais filtros</h2>
+      <label>Categoria<select id="fCategoria"><option value="">Todas</option><option value="notebook">Notebook</option><option value="computador">Computador</option><option value="notebook_gamer">Notebook gamer</option><option value="computador_gamer">Computador gamer</option><option value="outro">Outro</option></select></label>
+      <label>Técnico<select id="fTecnico"><option value="">Todos</option></select></label>
+      <label>Atendente<select id="fAtendente"><option value="">Todos</option></select></label>
+    </div>
+    <button type="button" id="bLimpa" hidden>Limpar filtros</button>
+  </section>
+</aside>
+<main>
+<section id="vLista">
+  <table id="lista">
+    <thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Telefone</th><th>Técnico</th><th>Equipamento</th><th>Valor</th><th>Prazo</th><th>Saída</th><th>Status</th></tr></thead>
+    <tbody><tr><td colspan="9">Carregando…</td></tr></tbody>
+  </table>
+  <div id="contagem" hidden><span></span> <button type="button" id="bMais">Mostrar mais</button></div>
+</section>
+
+<form id="vOS" hidden autocomplete="off" novalidate>
+  <fieldset><legend id="titulo">Nova OS</legend><div class="g">
+    <div class="c12 marcas"><label class="marca prioridade"><input type="checkbox" name="prioridade">Prioridade</label><label class="marca expresso"><input type="checkbox" name="expresso">Balcão expresso (feito na hora)</label><label class="marca reentrada"><input type="checkbox" name="reentrada">Re-entrada (voltou com problema)</label><button type="button" id="bReentrada" hidden>↩ Fazer re-entrada</button></div>
+    <div class="c12" id="quadroRe" hidden><b>RE-ENTRADA</b><label>Nº da OS anterior<input name="anterior" inputmode="numeric" placeholder="se souber"></label><button type="button" id="bAnterior">Abrir a OS anterior</button></div>
+    <label>Status<select name="status"><option value="andamento">Em andamento</option><option value="aprovacao">Aguardando aprovação</option><option value="pecas">Aguardando peças</option><option value="retirada">Aguardando retirada</option><option value="concluido">Concluído</option><option value="cancelado">Cancelado</option></select></label>
+    <div class="campo"><label for="sAtendente">Atendente</label>
+      <div class="comBotao"><select name="atendente" id="sAtendente"></select><button type="button" data-novo="atendente" title="Cadastrar atendente" aria-label="Cadastrar atendente">+</button></div></div>
+    <div class="campo"><label for="sTecnico">Técnico *</label>
+      <div class="comBotao"><select name="tecnico" id="sTecnico" required></select><button type="button" data-novo="tecnico" title="Cadastrar técnico" aria-label="Cadastrar técnico">+</button></div>
+      <small id="avisoTecnico" class="falta" role="status" hidden>Escolha o técnico para poder salvar</small></div>
+    <label>Data (automática)<output id="data"></output></label>
+    <div class="campo doCliente"><label for="cCliente">Cliente *</label><input name="cliente" id="cCliente" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugestoes"><ul id="sugestoes" role="listbox" aria-label="Clientes já cadastrados" hidden></ul></div>
+    <label>Telefone *<input name="telefone" type="tel" required><small id="avisoTel" class="ruim" role="status"></small></label>
+    <label>Senha do S.O<input name="senha" spellcheck="false" autocapitalize="off"></label>
+    <label>Categoria<select name="categoria"><option value="">Escolha…</option><option value="notebook">Notebook</option><option value="computador">Computador</option><option value="notebook_gamer">Notebook gamer</option><option value="computador_gamer">Computador gamer</option><option value="outro">Outro</option></select></label>
+    <label class="c9">Equipamento *<input name="equipamento" required></label>
+    <label class="c6">Peças<input name="pecas" placeholder="1 HD, 1 SSD, placa mãe, 4 pentes de memória"></label>
+    <label><span>Entregue por<span id="obrigaEntregue" hidden> *</span></span><input name="entregue" list="nomes"><small id="avisoEntregue" class="falta" role="status" hidden>Quem entregou a máquina ao cliente?</small></label>
+    <label>Data de saída (automática)<output id="saida"></output></label>
+  </div><datalist id="nomes"></datalist></fieldset>
+  <fieldset><legend>Cálculo</legend>
+    <label class="c12 relato">Relato / o que fazer<textarea name="relato"></textarea></label>
+    <table id="itens"><thead><tr><th>Peça ou serviço</th><th class="colValor">Valor (R$)</th><th class="colX"></th></tr></thead><tbody></tbody></table>
+    <button type="button" id="bItem">+ Item</button>
+    <div id="itensErro" class="ruim" role="status"></div>
+    <div class="total">Soma dos itens: <span id="total"></span></div>
+  </fieldset>
+  <fieldset class="interno"><legend>Só para a loja (não sai na impressão)</legend>
+    <label class="c12">Detalhes internos<textarea name="interno" placeholder="Link de peça para encomendar, recado para a equipe, combinado com o cliente…"></textarea></label>
+    <div id="links"></div>
+  </fieldset>
+  <fieldset><legend>Estado do equipamento</legend><div class="g">
+    <div class="campo estado"><label for="cTampaSup">Tampa superior</label><div class="linha"><input name="tampaSup" id="cTampaSup" autocomplete="off"><span class="fantasma" aria-hidden="true"><i></i><b></b></span></div><button type="button" class="completa" tabindex="-1" hidden><kbd></kbd><span></span></button></div>
+    <div class="campo estado"><label for="cTampaInf">Tampa inferior</label><div class="linha"><input name="tampaInf" id="cTampaInf" autocomplete="off"><span class="fantasma" aria-hidden="true"><i></i><b></b></span></div><button type="button" class="completa" tabindex="-1" hidden><kbd></kbd><span></span></button></div>
+    <div class="campo estado"><label for="cTeclado">Base teclado</label><div class="linha"><input name="teclado" id="cTeclado" autocomplete="off"><span class="fantasma" aria-hidden="true"><i></i><b></b></span></div><button type="button" class="completa" tabindex="-1" hidden><kbd></kbd><span></span></button></div>
+    <div class="campo estado"><label for="cTela">Tela</label><div class="linha"><input name="tela" id="cTela" autocomplete="off"><span class="fantasma" aria-hidden="true"><i></i><b></b></span></div><button type="button" class="completa" tabindex="-1" hidden><kbd></kbd><span></span></button></div>
+  </div></fieldset>
+  <fieldset><legend>Fotos do aparelho</legend>
+    <div id="area">
+      <div id="fotos"></div>
+      <button type="button" id="bFoto">📷 Anexar imagens</button>
+      <small>ou arraste as fotos para este quadro</small>
+      <small id="destino">As fotos são guardadas no servidor quando você salva a OS.</small>
+      <input type="file" id="imgs" accept="image/*" multiple hidden>
+    </div>
+  </fieldset>
+  <fieldset><legend>Fechamento</legend><div class="g">
+    <label>Prazo de entrega<input type="date" name="prazo" min="2000-01-01" max="2099-12-31"></label>
+    <label>Valor autorizado (R$)<input name="autorizado" inputmode="decimal"></label>
+    <div id="origem" class="c6"><span id="origemTexto" role="status"></span> <button type="button" id="bSoma">Usar a soma</button></div>
+  </div></fieldset>
+  <div class="bar">
+    <button id="bSalvar" class="p">Salvar</button>
+    <button type="button" id="bA4" class="p">Imprimir (A4)</button>
+    <button type="button" id="bDel">Excluir OS</button>
+  </div>
+</form>
+
+<form id="vLoja" hidden autocomplete="off" novalidate>
+  <fieldset><legend>Funcionários</legend>
+    <ul id="equipe"></ul>
+    <button type="button" id="bFunc">+ Funcionário</button>
+  </fieldset>
+  <fieldset><legend>Textos da impressão</legend><div class="g">
+    <label class="c12">Aviso<input name="aviso"></label>
+    <label class="c12">Quadro de atenção<textarea name="atencao" class="alto"></textarea></label>
+    <label>Próximo número de OS<input name="proximo" type="number" min="1" max="9999999" step="1" required></label>
+  </div></fieldset>
+  <div id="soServidor">
+    <fieldset><legend>Outros computadores e celulares</legend>
+      <p>No outro computador ou no celular, ligado no Wi-Fi da loja, abra um destes endereços no navegador. No celular, use o que tem só números:</p>
+      <ul id="enderecos"></ul>
+      <p>Código de acesso: <strong id="codigo"></strong> <button type="button" id="bCodigo">Trocar código</button></p>
+    </fieldset>
+    <fieldset><legend>Dados e cópia de segurança</legend>
+      <p>Pasta dos dados neste computador: <strong id="pasta"></strong></p>
+      <p>Último backup automático: <strong id="ultimoBackup"></strong></p>
+      <label class="c12">Pasta para uma cópia extra (outro disco, pendrive ou pasta na nuvem)<input name="copia_extra" placeholder="em branco = sem cópia extra" spellcheck="false"></label>
+      <p><button type="button" id="bImp">Restaurar</button> <small>Substitui todos os dados atuais pelos de um arquivo de backup.</small></p>
+      <input type="file" id="arq" accept=".json" hidden>
+    </fieldset>
+  </div>
+  <p id="soNoServidor">O código de acesso, a cópia extra e a opção Restaurar ficam nas Configurações do computador servidor.</p>
+  <button id="bSalvarLoja" class="p">Salvar</button>
+</form>
+
+<section id="vLogs" hidden>
+  <fieldset><legend>Logs de alterações</legend>
+    <p id="logEste">Este aparelho aparece aqui como <strong id="esteNome"></strong> <button type="button" id="bEste">Mudar nome</button></p>
+    <div id="logFiltros">
+      <label>Nº da OS ou cliente<input type="search" id="lBusca" autocomplete="off"></label>
+      <label>O que foi feito<select id="lTipo"><option value="">Tudo</option><option value="criadas">OS abertas</option><option value="alteradas">OS alteradas</option><option value="excluidas">OS excluídas</option><option value="fotos">Fotos</option><option value="ajustes">Funcionários e configurações</option><option value="aparelhos">Aparelhos</option></select></label>
+      <label>Aparelho<select id="lAparelho"><option value="">Todos</option></select></label>
+      <label>De<input type="date" id="lDe" min="2000-01-01" max="2099-12-31"></label>
+      <label>Até<input type="date" id="lAte" min="2000-01-01" max="2099-12-31"></label>
+      <button type="button" id="lLimpa" hidden>Limpar filtros</button>
+    </div>
+    <ul id="registros"><li>Carregando…</li></ul>
+    <button type="button" id="lMais" hidden>Mostrar mais antigos</button>
+  </fieldset>
+  <fieldset><legend>Aparelhos</legend>
+    <p>Dê um nome a cada computador e celular, como BALCÃO ou CELULAR 1. O nome novo vale também para os registros antigos.</p>
+    <ul id="aparelhos"></ul>
+  </fieldset>
+</section>
+</main>
+</div>
+
+<section id="vEntrar" hidden>
+  <form id="fEntrar" autocomplete="off" novalidate>
+    <h2>Código de acesso</h2>
+    <p>Digite o código de 6 números. Ele aparece em Configurações, no computador servidor.</p>
+    <input id="codigoEntrada" inputmode="numeric" aria-label="Código de acesso">
+    <p id="erroEntrar" role="alert"></p>
+    <button id="bEntrar" class="p">Entrar</button>
+  </form>
+</section>
+
+<div id="aviso" role="status" hidden><span id="avisoTexto"></span><button type="button" id="bDesfazer" hidden>Desfazer</button><button type="button" id="avisoFecha" title="Fechar" aria-label="Fechar aviso">✕</button></div>
+<dialog id="zoom"><img alt="Foto do aparelho"><button type="button">Fechar</button></dialog>
+<dialog id="folhaPronta" aria-labelledby="folhaTitulo">
+  <h2 id="folhaTitulo">Folha pronta</h2>
+  <button type="button" id="folhaImprime" class="p">🖨 Abrir impressão</button>
+  <p id="folhaDica"></p>
+  <button type="button" id="folhaFecha">Fechar</button>
+</dialog>
+<dialog id="conflito">
+  <h2></h2>
+  <p id="conflitoTexto"></p>
+  <p id="conflitoCampos"></p>
+  <div class="bar">
+    <button type="button" value="abrir">Abrir a versão atual</button>
+    <button type="button" id="conflitoGravar" value="gravar">Gravar a minha por cima</button>
+    <button type="button" value="">Voltar sem gravar</button>
+  </div>
+</dialog>
+<dialog id="func">
+  <form id="fFunc" autocomplete="off" novalidate>
+    <h2></h2>
+    <label>Nome<input id="funcNome" maxlength="60"></label>
+    <label class="marca"><input type="checkbox" id="funcAtendente">Atendente</label>
+    <label class="marca"><input type="checkbox" id="funcTecnico">Técnico</label>
+    <label class="marca" id="funcSoEditar"><input type="checkbox" id="funcAtivo">Trabalha na loja (aparece nas listas)</label>
+    <p id="funcErro" class="ruim" role="alert"></p>
+    <div class="bar"><button class="p">Salvar</button><button type="button" id="funcCancela">Cancelar</button></div>
+  </form>
+</dialog>
+<dialog id="apar">
+  <form id="fApar" autocomplete="off" novalidate>
+    <h2>Nome do aparelho</h2>
+    <label>Nome<input id="aparNome" maxlength="60" placeholder="BALCÃO, CELULAR 1…"></label>
+    <p id="aparErro" class="ruim" role="alert"></p>
+    <div class="bar"><button class="p">Salvar</button><button type="button" id="aparCancela">Cancelar</button></div>
+  </form>
+</dialog>
+<dialog id="resultado">
+  <h2>Resultado da restauração</h2>
+  <p id="resultadoTexto"></p>
+  <p id="resultadoFaltam"></p>
+  <p id="resultadoTitulo"></p>
+  <ul id="resultadoAvisos" tabindex="0"></ul>
+  <p id="resultadoArquivo"></p>
+  <button type="button" class="p">Li e quero fechar</button>
+</dialog>
+<div id="print"></div>
+</body>
+</html>
