@@ -33,6 +33,7 @@ header h1{font-size:18px;margin:0 auto 0 6px}
 #quadroRe{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 12px;border-radius:8px;background:#0a2f6b;color:#fff}
 #quadroRe[hidden]{display:none}#quadroRe b{font-size:20px;letter-spacing:.04em}
 #quadroRe label{flex-direction:row;align-items:center;gap:8px;margin:0;color:#fff}#quadroRe input{width:110px;color:#0b4db3;background:#fff}
+#quadroMotivo{padding:8px 12px 10px;border:2px solid #d3170f;border-radius:8px;background:#fdeceb;color:#9d110b}#quadroMotivo textarea{min-height:60px}#quadroMotivo .falta{color:#9d110b}
 #periodos{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px}#periodos button{padding:4px;font-size:13px}
 #bLimpa{width:100%;margin-top:12px}
 header input{width:330px;max-width:100%}

@@ -4,7 +4,7 @@ const fOS=$('#vOS'), fLoja=$('#vLoja'), campoAut=fOS.elements.autorizado;
 const LIMITE_VALOR=9999999999, LIMITE_ITENS=200;
 const CAMPOS={cliente:'Cliente',telefone:'Telefone',categoria:'Categoria',equipamento:'Equipamento',atendente:'Atendente',tecnico:'Técnico',entregue:'Entregue por',
   senha:'Senha do S.O',pecas:'Peças',relato:'Relato',tampaSup:'Tampa superior',tampaInf:'Tampa inferior',teclado:'Base teclado',tela:'Tela',
-  prazo:'Prazo de entrega',autorizado:'Valor autorizado',status:'Status',interno:'Detalhes internos',prioridade:'Prioridade',expresso:'Balcão expresso',reentrada:'Re-entrada',garantia:'Garantia',anterior:'OS anterior'};
+  prazo:'Prazo de entrega',autorizado:'Valor autorizado',status:'Status',interno:'Detalhes internos',prioridade:'Prioridade',expresso:'Balcão expresso',reentrada:'Re-entrada',garantia:'Garantia',anterior:'OS anterior',motivo:'Motivo do cancelamento'};
 const MARCAS=['prioridade','expresso','reentrada','garantia']; // caixas de marcar da ficha: true ou false
 // "Sem técnico" não é gravado: é a OS em andamento que ainda não tem técnico
 const SITUACOES={sem_tecnico:'Sem técnico',andamento:'Em andamento',aprovacao:'Aguardando aprovação',pecas:'Aguardando peças',
@@ -440,6 +440,7 @@ function lerOS(){
   for(const k of Object.keys(CAMPOS))o[k]=limpa(k,MARCAS.includes(k)?fOS.elements[k].checked:fOS.elements[k].value);
   if(!manual)o.autorizado=''; // automático = soma dos itens
   if(!o.reentrada)o.anterior='';
+  if(o.status!=='cancelado')o.motivo='';
   o.itens=lerItens();
   return o;
 }
@@ -482,6 +483,8 @@ function valida(){
   for(const k of Object.keys(CAMPOS)){
     const el=fOS.elements[k], t=k==='telefone'?limpa(k,el.value):el.value.trim(), maximo=k==='relato'||k==='interno'?20000:5000;
     el.setCustomValidity(el.required&&!t?(k==='tecnico'?'Escolha o técnico.':k==='atendente'?'Escolha o atendente.':'Preencha este campo.')
+      :k==='motivo'&&fOS.elements.status.value!=='cancelado'?''
+      :k==='motivo'&&!t?'Para cancelar, escreva o motivo do cancelamento.'
       :t.length>maximo?`Texto longo demais: ${t.length} letras. O máximo é ${maximo}.`
       :k==='prazo'&&t&&!/^20\d\d-/.test(arrumaPrazo(t))?'O ano do prazo tem que ser de 2000 a 2099.'
       :k==='entregue'&&!t&&fOS.elements.status.value==='concluido'?'Para concluir, coloque o nome de quem entregou a máquina ao cliente.'
@@ -489,6 +492,8 @@ function valida(){
       :k==='autorizado'&&manual?problemaValor(t):'');
   }
   $('#quadroRe').hidden=!fOS.elements.reentrada.checked;
+  $('#quadroMotivo').hidden=fOS.elements.status.value!=='cancelado';
+  $('#avisoMotivo').hidden=!!fOS.elements.motivo.value.trim();
   $('#bAnterior').hidden=!limpa('anterior',fOS.elements.anterior.value);
   $('#bReentrada').hidden=atual?.status!=='concluido';
   $('#obrigaEntregue').hidden=fOS.elements.status.value!=='concluido';
@@ -515,7 +520,7 @@ function mostraLinks(){
     return a;
   }));
 }
-// concluir pede o nome de quem entregou: já leva o cursor até lá
+// concluir pede o nome de quem entregou, e cancelar, o motivo: já leva o cursor até lá
 // aguardando retirada, concluída ou cancelada não tem prioridade: a caixa se desmarca sozinha. Desistiu antes de salvar: volta como estava
 const semPrioridade=()=>['retirada','concluido','cancelado'].includes(fOS.elements.status.value);
 let tinhaPrioridade=false;
@@ -524,6 +529,7 @@ fOS.elements.status.onchange=()=>{
   if(semPrioridade()){tinhaPrioridade||=caixa.checked;caixa.checked=false}
   else if(tinhaPrioridade){caixa.checked=true;tinhaPrioridade=false}
   valida();if(!$('#avisoEntregue').hidden)fOS.elements.entregue.focus();
+  if(fOS.elements.status.value==='cancelado'&&!fOS.elements.motivo.value.trim())fOS.elements.motivo.focus();
 };
 $('#bItem').onclick=()=>{linhaItem().querySelector('.desc').focus();marcaSujo()};
 // clique que sobrou de um clique duplo na lista não pode acertar nada dentro da OS que acabou de abrir

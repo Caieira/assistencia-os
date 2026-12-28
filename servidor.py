@@ -88,6 +88,7 @@ TEXTOS = {
     'tela': ('Tela', 5000),
     'interno': ('Detalhes internos', 20000),  # só para a loja: nunca sai na impressão
     'anterior': ('OS anterior', 5000),  # nº da OS que voltou; só existe com a marca Re-entrada
+    'motivo': ('Motivo do cancelamento', 5000),  # só existe na OS cancelada
 }
 OBRIGATORIOS = ('cliente', 'telefone', 'equipamento')
 MAIUSCULAS = ('cliente', 'equipamento')  # gravados assim, não importa como foram digitados
@@ -105,9 +106,10 @@ EM_SERVICO = "status IN ('andamento','aprovacao','pecas')"
 DIAS_ABANDONO = 90
 ATENCOES = {  # filtro: condição, com :hoje e :limite (hoje menos os dias do quadro de atenção)
     'prioridade': "prioridade=1 AND status NOT IN ('concluido','cancelado')",
-    'expresso': 'expresso=1',
+    # terminado o serviço, saem do destaque; a marca continua na OS
+    'expresso': "expresso=1 AND status NOT IN ('concluido','cancelado')",
     'reentrada': 'reentrada=1',
-    'garantia': 'garantia=1',
+    'garantia': "garantia=1 AND status NOT IN ('concluido','cancelado')",
     'atrasadas': f"prazo<>'' AND prazo<:hoje AND {EM_SERVICO}",
     'hoje': f'prazo=:hoje AND {EM_SERVICO}',
     'paradas': "status='retirada' AND pronta_em<>'' AND substr(pronta_em,1,10)<=:limite",
@@ -333,6 +335,11 @@ def le_os(corpo, atual=None):
         raise ErroHttp(400, 'Status da OS inválido.')
     if o['status'] == 'concluido' and not o['entregue'].strip():
         raise ErroHttp(400, 'Para concluir, preencha em "Entregue por" o nome de quem entregou a máquina ao cliente.')
+    if o['status'] != 'cancelado':
+        o['motivo'] = ''
+    elif not o['motivo'].strip() and not (atual and atual['status'] == 'cancelado' and not atual['motivo']):
+        # a que já estava cancelada sem motivo, de antes deste campo, ainda pode ser alterada
+        raise ErroHttp(400, 'Para cancelar, escreva o motivo do cancelamento. Se este campo não aparece, atualize a página (F5).')
     if o['status'] in SEM_PRIORIDADE:
         o['prioridade'] = False  # terminou: não há mais o que apressar
     o['saida'] = data_de_saida(o, atual)
@@ -524,9 +531,14 @@ def migracao_12(con):
     con.execute('ALTER TABLE os ADD COLUMN garantia INTEGER NOT NULL DEFAULT 0')
 
 
+def migracao_13(con):
+    """Motivo do cancelamento. As que já estavam canceladas ficam sem."""
+    con.execute("ALTER TABLE os ADD COLUMN motivo TEXT NOT NULL DEFAULT ''")
+
+
 # Para mudar o esquema: acrescentar uma função aqui, nunca editar as anteriores.
 MIGRACOES = [migracao_1, migracao_2, migracao_3, migracao_4, migracao_5, migracao_6, migracao_7, migracao_8, migracao_9,
-             migracao_10, migracao_11, migracao_12]
+             migracao_10, migracao_11, migracao_12, migracao_13]
 
 
 def cadastra_das_os(con):
@@ -1345,6 +1357,8 @@ def le_os_do_backup(o):
             r['status'] = 'retirada'
         if r['status'] in SEM_PRIORIDADE:
             r['prioridade'] = False
+        if r['status'] != 'cancelado':
+            r['motivo'] = ''
         r['pronta_em'] = (o['pronta_em'] if momento_valido(o.get('pronta_em'))
                           else r['status_em'] if r['status'] in ('retirada', 'concluido') else '')
         r['saida'] = ''
