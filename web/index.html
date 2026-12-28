@@ -52,6 +52,7 @@
       <button type="button" data-a="paradas" aria-pressed="false">Sem retirar há 90 dias<b></b></button>
       <button type="button" data-a="expresso" aria-pressed="false">Balcão expresso<b></b></button>
       <button type="button" data-a="reentrada" aria-pressed="false">Re-entrada<b></b></button>
+      <button type="button" data-a="garantia" aria-pressed="false">Garantia<b></b></button>
     </div>
     <div class="grupo">
       <h2>Período de abertura</h2>
@@ -79,11 +80,12 @@
 
 <form id="vOS" hidden autocomplete="off" novalidate>
   <fieldset><legend id="titulo">Nova OS</legend><div class="g">
-    <div class="c12 marcas"><label class="marca prioridade"><input type="checkbox" name="prioridade">Prioridade</label><label class="marca expresso"><input type="checkbox" name="expresso">Balcão expresso (feito na hora)</label><label class="marca reentrada"><input type="checkbox" name="reentrada">Re-entrada (voltou com problema)</label><button type="button" id="bReentrada" hidden>↩ Fazer re-entrada</button></div>
+    <div class="c12 marcas"><label class="marca prioridade"><input type="checkbox" name="prioridade">Prioridade</label><label class="marca expresso"><input type="checkbox" name="expresso">Balcão expresso (feito na hora)</label><label class="marca reentrada"><input type="checkbox" name="reentrada">Re-entrada (voltou com problema)</label><label class="marca garantia"><input type="checkbox" name="garantia">Garantia</label><button type="button" id="bReentrada" hidden>↩ Fazer re-entrada</button></div>
     <div class="c12" id="quadroRe" hidden><b>RE-ENTRADA</b><label>Nº da OS anterior<input name="anterior" inputmode="numeric" placeholder="se souber"></label><button type="button" id="bAnterior">Abrir a OS anterior</button></div>
     <label>Status<select name="status"><option value="andamento">Em andamento</option><option value="aprovacao">Aguardando aprovação</option><option value="pecas">Aguardando peças</option><option value="retirada">Aguardando retirada</option><option value="concluido">Concluído</option><option value="cancelado">Cancelado</option></select></label>
-    <div class="campo"><label for="sAtendente">Atendente</label>
-      <div class="comBotao"><select name="atendente" id="sAtendente"></select><button type="button" data-novo="atendente" title="Cadastrar atendente" aria-label="Cadastrar atendente">+</button></div></div>
+    <div class="campo"><label for="sAtendente">Atendente *</label>
+      <div class="comBotao"><select name="atendente" id="sAtendente" required></select><button type="button" data-novo="atendente" title="Cadastrar atendente" aria-label="Cadastrar atendente">+</button></div>
+      <small id="avisoAtendente" class="falta" role="status" hidden>Escolha o atendente para poder salvar</small></div>
     <div class="campo"><label for="sTecnico">Técnico *</label>
       <div class="comBotao"><select name="tecnico" id="sTecnico" required></select><button type="button" data-novo="tecnico" title="Cadastrar técnico" aria-label="Cadastrar técnico">+</button></div>
       <small id="avisoTecnico" class="falta" role="status" hidden>Escolha o técnico para poder salvar</small></div>

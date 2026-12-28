@@ -92,7 +92,7 @@ TEXTOS = {
 OBRIGATORIOS = ('cliente', 'telefone', 'equipamento')
 MAIUSCULAS = ('cliente', 'equipamento')  # gravados assim, não importa como foram digitados
 CAMPOS = (*TEXTOS, 'categoria', 'prazo', 'autorizado', 'status')
-MARCAS = {'prioridade': 'Prioridade', 'expresso': 'Balcão expresso', 'reentrada': 'Re-entrada'}  # caixas da ficha: sim ou não
+MARCAS = {'prioridade': 'Prioridade', 'expresso': 'Balcão expresso', 'reentrada': 'Re-entrada', 'garantia': 'Garantia'}  # caixas da ficha: sim ou não
 CATEGORIAS = ('', 'notebook', 'computador', 'notebook_gamer', 'computador_gamer', 'outro')  # '' = não informada
 
 # status gravado: nome na tela. "Sem técnico" não é gravado: é a OS em andamento sem técnico
@@ -107,6 +107,7 @@ ATENCOES = {  # filtro: condição, com :hoje e :limite (hoje menos os dias do q
     'prioridade': "prioridade=1 AND status NOT IN ('concluido','cancelado')",
     'expresso': 'expresso=1',
     'reentrada': 'reentrada=1',
+    'garantia': 'garantia=1',
     'atrasadas': f"prazo<>'' AND prazo<:hoje AND {EM_SERVICO}",
     'hoje': f'prazo=:hoje AND {EM_SERVICO}',
     'paradas': "status='retirada' AND pronta_em<>'' AND substr(pronta_em,1,10)<=:limite",
@@ -115,6 +116,11 @@ SEM_PRIORIDADE = ('retirada', 'concluido', 'cancelado')  # o serviço acabou: a 
 # na lista: as que estão em aberto (qualquer etapa), depois as finalizadas (concluídas e canceladas, misturadas).
 # a ordem escolhida vale dentro de cada parte; na normal, em aberto pelo número e a última finalizada primeiro
 FINALIZADA = "status IN ('concluido','cancelado')"
+# mês em que a OS foi finalizada. Passado o mês (:mes = o atual), ela sai da lista principal e vai para a aba dele
+MES_FINAL = "substr(CASE WHEN status_em<>'' THEN status_em ELSE data END,1,7)"
+MES_FECHADO = f"({FINALIZADA} AND {MES_FINAL}<>'' AND {MES_FINAL}<:mes)"
+RESUMO = ('num,data,cliente,telefone,categoria,equipamento,tecnico,prazo,saida,status,prioridade,expresso,reentrada,garantia,'
+          'total_centavos,versao')
 ORDENS = {
     '': f"CASE WHEN {FINALIZADA} THEN status_em ELSE '' END DESC, num DESC", 'antigas': 'num', 'maior': 'total_centavos DESC, num DESC', 'menor': 'total_centavos, num DESC',
     'prazo': "prazo='', prazo, num DESC", 'cliente': 'busca_cliente, num DESC',
@@ -292,9 +298,10 @@ def le_os(corpo, atual=None):
             o[c] = atual[c] if atual else ''
         if c in OBRIGATORIOS and not o[c].strip():
             raise ErroHttp(400, f'Preencha o campo {nome}.')
-    # OS antiga, de quando o técnico era opcional, ainda pode ser alterada sem ele
-    if not o['tecnico'].strip() and not (atual and not atual['tecnico']):
-        raise ErroHttp(400, 'Escolha o técnico da OS. Se este campo ainda mostra "Sem técnico", atualize a página (F5).')
+    # OS antiga, de quando estes campos eram opcionais, ainda pode ser alterada sem eles
+    for c, nome in (('atendente', 'atendente'), ('tecnico', 'técnico')):
+        if not o[c].strip() and not (atual and not atual[c]):
+            raise ErroHttp(400, f'Escolha o {nome} da OS. Se a página está aberta desde antes da atualização, aperte F5.')
     for c in MAIUSCULAS:
         o[c] = o[c].upper()
     o['categoria'] = corpo.get('categoria', atual['categoria'] if atual else '')
@@ -512,9 +519,14 @@ def migracao_11(con):
     con.execute("ALTER TABLE os ADD COLUMN anterior TEXT NOT NULL DEFAULT ''")
 
 
+def migracao_12(con):
+    """Serviço em garantia."""
+    con.execute('ALTER TABLE os ADD COLUMN garantia INTEGER NOT NULL DEFAULT 0')
+
+
 # Para mudar o esquema: acrescentar uma função aqui, nunca editar as anteriores.
 MIGRACOES = [migracao_1, migracao_2, migracao_3, migracao_4, migracao_5, migracao_6, migracao_7, migracao_8, migracao_9,
-             migracao_10, migracao_11]
+             migracao_10, migracao_11, migracao_12]
 
 
 def cadastra_das_os(con):
@@ -1884,7 +1896,11 @@ def listar(h):
     hoje = date.today()
     onde = 'excluida IS NULL'
     valores = {'hoje': hoje.isoformat(), 'limite': (hoje - timedelta(days=DIAS_ABANDONO)).isoformat(), 'n': n, 'q': q,
-               'situacao': situacao, 'quantas': min(limite, 1000)}
+               'situacao': situacao, 'quantas': min(limite, 1000), 'mes': hoje.isoformat()[:7]}
+    separa = h.consulta.get('meses', '') == '1'
+    abertos = set(filter(None, h.consulta.get('abertos', '').split(',')))
+    if not all(re.fullmatch(r'[0-9]{4}-[0-9]{2}', m) for m in abertos):
+        raise ErroHttp(400, 'Mês inválido.')
     for c, sinal in (('de', '>='), ('ate', '<=')):
         if valor := h.consulta.get(c, ''):
             if not data_real(valor):
@@ -1918,12 +1934,24 @@ def listar(h):
         if situacao:
             onde += f' AND {SITUACAO}=:situacao'
         quantidade = contagens[situacao] if situacao else sum(contagens.values())
-        linhas = con.execute(
-            'SELECT num,data,cliente,telefone,categoria,equipamento,tecnico,prazo,saida,status,prioridade,expresso,reentrada,total_centavos,versao FROM os '
-            f'WHERE {onde} ORDER BY CAST(num AS TEXT)=:n DESC, {FINALIZADA}, {ORDENS[ordem]} LIMIT :quantas', valores).fetchall()
+
+        def resumos(condicao, **mais):
+            linhas = con.execute(f'SELECT {RESUMO} FROM os WHERE {condicao} ORDER BY CAST(num AS TEXT)=:n DESC, '
+                                 f'{FINALIZADA}, {ORDENS[ordem]} LIMIT :quantas', {**valores, **mais})
+            return [{**r, **{c: bool(r[c]) for c in MARCAS}} for r in map(dict, linhas)]
+        meses = []
+        if separa:
+            for mes, n_mes in con.execute(f'SELECT {MES_FINAL}, COUNT(*) FROM os WHERE {onde} AND {MES_FECHADO} '
+                                          'GROUP BY 1 ORDER BY 1 DESC', valores).fetchall():
+                meses.append({'mes': mes, 'quantidade': n_mes})
+                if mes in abertos:
+                    meses[-1]['os'] = resumos(f'{onde} AND {MES_FECHADO} AND {MES_FINAL}=:aba', aba=mes, quantas=1000)
+            quantidade -= sum(m['quantidade'] for m in meses)
+            onde += f' AND NOT {MES_FECHADO}'
+        lista = resumos(onde)
         revisao = int(config(con, 'revisao'))
-    h.json(200, {'os': [{**r, **{c: bool(r[c]) for c in MARCAS}} for r in map(dict, linhas)], 'quantidade': quantidade, 'contagens': contagens,
-                 'atencao': avisos, 'revisao': revisao})
+    h.json(200, {'os': lista, 'quantidade': quantidade, 'contagens': contagens, 'atencao': avisos, 'revisao': revisao,
+                 **({'meses': meses} if separa else {})})
 
 
 @rota('GET', '/api/os/' + NUM)

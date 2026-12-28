@@ -4,8 +4,8 @@ const fOS=$('#vOS'), fLoja=$('#vLoja'), campoAut=fOS.elements.autorizado;
 const LIMITE_VALOR=9999999999, LIMITE_ITENS=200;
 const CAMPOS={cliente:'Cliente',telefone:'Telefone',categoria:'Categoria',equipamento:'Equipamento',atendente:'Atendente',tecnico:'Técnico',entregue:'Entregue por',
   senha:'Senha do S.O',pecas:'Peças',relato:'Relato',tampaSup:'Tampa superior',tampaInf:'Tampa inferior',teclado:'Base teclado',tela:'Tela',
-  prazo:'Prazo de entrega',autorizado:'Valor autorizado',status:'Status',interno:'Detalhes internos',prioridade:'Prioridade',expresso:'Balcão expresso',reentrada:'Re-entrada',anterior:'OS anterior'};
-const MARCAS=['prioridade','expresso','reentrada']; // caixas de marcar da ficha: true ou false
+  prazo:'Prazo de entrega',autorizado:'Valor autorizado',status:'Status',interno:'Detalhes internos',prioridade:'Prioridade',expresso:'Balcão expresso',reentrada:'Re-entrada',garantia:'Garantia',anterior:'OS anterior'};
+const MARCAS=['prioridade','expresso','reentrada','garantia']; // caixas de marcar da ficha: true ou false
 // "Sem técnico" não é gravado: é a OS em andamento que ainda não tem técnico
 const SITUACOES={sem_tecnico:'Sem técnico',andamento:'Em andamento',aprovacao:'Aguardando aprovação',pecas:'Aguardando peças',
   retirada:'Aguardando retirada',concluido:'Concluído',cancelado:'Cancelado'};
@@ -187,11 +187,22 @@ function prazoCurto(o){
   const p=o.prazo||'', h=hoje(), classe=!p||!EM_SERVICO.includes(o.status)||p>h?'':p===h?'vence':'venceu';
   return `<span class="${classe}"${classe?` title="${classe==='vence'?'Entregar hoje':'Prazo vencido'}"`:''}>${esc(diaMes(p))}</span>`;
 }
+// OS finalizadas em meses que já passaram ficam em abas, uma por mês, no fim da lista.
+// Ao abrir o programa, só a do mês atual, com tudo o que está em aberto, vem expandida
+const NOMES_MES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const nomeMes=m=>(NOMES_MES[+m.slice(5)-1]||m.slice(5))+' de '+m.slice(0,4);
+const mesesAbertos=new Set();
+let atualFechado=false; // a pessoa minimizou a aba do mês atual
+let mesVisto=''; // o mês em que a lista foi montada: quando vira, ela é refeita sozinha
+const virouMes=()=>!$('#vLista').hidden&&mesVisto!==hoje().slice(0,7);
+const linhaOS=o=>`<tr data-n="${esc(o.num)}" data-s="${esc(situacao(o))}" class="${MARCAS.filter(k=>o[k]).join(' ')}" title="${esc(MARCAS.filter(k=>o[k]).map(k=>CAMPOS[k]).join(' e '))}" tabindex="0"><td>${esc(o.num)}</td><td>${esc(data(o.data))}</td><td>${esc(o.cliente)}</td><td>${esc(o.telefone)}</td><td>${esc(o.tecnico||'—')}</td><td>${esc(equipamento(o))}</td><td>${esc(brl(Number(o.total_centavos)||0))}</td><td>${prazoCurto(o)}</td><td><span title="${esc(data(o.saida))}">${esc(diaMes(o.saida))}</span></td><td><span class="st ${esc(situacao(o))}">${esc(SITUACOES[situacao(o)]||o.status)}</span>${o.prioridade?'<b class="urgente" role="img" aria-label="Prioridade">!</b>':''}${o.reentrada?' <span class="st reentrada">Re-entrada</span>':''}${o.garantia?' <span class="st garantia">Garantia</span>':''}${o.expresso?' <span class="st expresso">Balcão expresso</span>':''}</td></tr>`;
+const abaMes=m=>`<tr class="mes"><td colspan="10"><button type="button" data-mes="${esc(m.mes)}" aria-expanded="${!!(m.os||m.aberta)}"><i></i>${esc(nomeMes(m.mes))}${m.atual?' (mês atual)':''}<b>${esc(m.quantidade)} OS</b></button></td></tr>`+(m.os||[]).map(linhaOS).join('');
 let listaNaTela='';
 async function listar(){
   const p=++pedidoLista;
   let r;
-  try{r=await api('/api/os?'+consulta({limite}))}
+  const mes=hoje().slice(0,7), separa=!$('#busca').value.trim()&&!filtrando(); // busca e filtros olham todos os meses, sem abas
+  try{r=await api('/api/os?'+consulta({limite,...(separa&&{meses:1,abertos:[...mesesAbertos]})}))}
   catch(e){
     if(p===pedidoLista){
       listaVelha=true;
@@ -200,10 +211,13 @@ async function listar(){
     return false;
   }
   if(p!==pedidoLista)return true; // já existe uma busca mais nova
-  listaVelha=false;
-  const corpo=$('#lista tbody'), foco=document.activeElement?.closest?.('#lista tr')?.dataset.n;
-  const html=r.os.map(o=>`<tr data-n="${esc(o.num)}" data-s="${esc(situacao(o))}" class="${MARCAS.filter(k=>o[k]).join(' ')}" title="${esc(MARCAS.filter(k=>o[k]).map(k=>CAMPOS[k]).join(' e '))}" tabindex="0"><td>${esc(o.num)}</td><td>${esc(data(o.data))}</td><td>${esc(o.cliente)}</td><td>${esc(o.telefone)}</td><td>${esc(o.tecnico||'—')}</td><td>${esc(equipamento(o))}</td><td>${esc(brl(Number(o.total_centavos)||0))}</td><td>${prazoCurto(o)}</td><td><span title="${esc(data(o.saida))}">${esc(diaMes(o.saida))}</span></td><td><span class="st ${esc(situacao(o))}">${esc(SITUACOES[situacao(o)]||o.status)}</span>${o.prioridade?'<b class="urgente" role="img" aria-label="Prioridade">!</b>':''}${o.reentrada?' <span class="st reentrada">Re-entrada</span>':''}${o.expresso?' <span class="st expresso">Balcão expresso</span>':''}</td></tr>`).join('')
-    ||`<tr><td colspan="10">Nenhuma OS encontrada${filtrando()?' com estes filtros':''}.</td></tr>`;
+  if(mesVisto!==mes)atualFechado=false; // o mês novo começa expandido
+  listaVelha=false;mesVisto=mes;
+  const corpo=$('#lista tbody'), ativo=document.activeElement?.closest?.('#lista [data-n],#lista [data-mes]')?.dataset, foco=ativo&&(ativo.n?`tr[data-n="${CSS.escape(ativo.n)}"]`:`[data-mes="${CSS.escape(ativo.mes)}"]`);
+  const meses=r.meses||[];
+  const comAba=separa&&(r.os.length||meses.length), some=comAba&&atualFechado;
+  const html=(comAba?abaMes({mes,quantidade:r.quantidade,atual:true,aberta:!some}):'')+(some?'':r.os.map(linhaOS).join('')
+    ||`<tr><td colspan="10">${meses.length?'Nenhuma OS em aberto nem finalizada neste mês':'Nenhuma OS encontrada'+(filtrando()?' com estes filtros':'')}.</td></tr>`)+meses.map(abaMes).join('');
   // sem novidade não redesenha: trocar as linhas no meio de um clique faria o clique se perder
   if(html!==listaNaTela)corpo.innerHTML=listaNaTela=html;
   const todas=Object.values(r.contagens).reduce((t,n)=>t+n,0);
@@ -211,9 +225,9 @@ async function listar(){
   for(const b of document.querySelectorAll('#atencao button')){
     const n=r.atencao[b.dataset.a];b.lastElementChild.textContent=n;b.classList.toggle('tem',n>0);
   }
-  if(foco)corpo.querySelector(`tr[data-n="${CSS.escape(foco)}"]`)?.focus({preventScroll:true});
+  if(foco)corpo.querySelector(foco)?.focus({preventScroll:true});
   const faltam=r.quantidade>r.os.length;
-  $('#contagem').hidden=!faltam;
+  $('#contagem').hidden=!faltam||some;
   $('#contagem span').textContent=faltam?`Mostrando ${r.os.length} de ${r.quantidade} OS. Use a busca para achar as outras.`:'';
   $('#bMais').hidden=limite>=1000;
   return true;
@@ -271,14 +285,22 @@ $('#busca').onkeydown=async e=>{
     if(await abrir(r.os[0].num)){clearTimeout(relogioBusca);$('#busca').value=''}
   }catch(erro){if(p===pedido)avisa('Não foi possível buscar. '+erro.message,'erro')}
 };
-$('#lista tbody').onclick=e=>{const n=e.target.closest('tr')?.dataset.n;if(n)abrir(+n)};
+$('#lista tbody').onclick=e=>{
+  const mes=e.target.closest('[data-mes]')?.dataset.mes, n=e.target.closest('tr')?.dataset.n;
+  if(mes){
+    if(mes===mesVisto)atualFechado=!atualFechado;
+    else if(!mesesAbertos.delete(mes))mesesAbertos.add(mes);
+    listar();
+  }
+  else if(n)abrir(+n);
+};
 $('#lista tbody').onkeydown=e=>{if(e.key==='Enter'&&e.target.dataset.n)abrir(+e.target.dataset.n)};
 $('#bLista').onclick=()=>{if(podeSair()){pedido++;ir('vLista');listar()}};
 // a logo volta ao início: lista do começo, sem busca, filtros nem ordem escolhida
 $('#marca').onclick=()=>{
   if(!podeSair())return;
   pedido++;clearTimeout(relogioBusca);
-  $('#busca').value='';limite=200;poeFiltros(SEM_FILTRO);
+  $('#busca').value='';limite=200;mesesAbertos.clear();atualFechado=false;poeFiltros(SEM_FILTRO);
   $('#filtros').classList.remove('aberto');$('#bFiltros').setAttribute('aria-expanded',false);
   ir('vLista');$('#lateral').scrollTop=0;window.scrollTo(0,0);listar();
 };
@@ -291,7 +313,7 @@ $('#bReentrada').onclick=()=>{
   for(const k of ['cliente','telefone','senha','categoria','equipamento'])fOS.elements[k].value=v[k]??'';
   fOS.elements.reentrada.checked=true;fOS.elements.anterior.value=v.num;
   marcaSujo();valida();mostraAvisoTel();window.scrollTo(0,0);abertaEm=performance.now();
-  avisa(`Re-entrada da OS nº ${v.num}: escolha o técnico, escreva o problema no relato e salve.`);
+  avisa(`Re-entrada da OS nº ${v.num}: escolha o atendente e o técnico, escreva o problema no relato e salve.`);
 };
 $('#bAnterior').onclick=()=>abrir(limpa('anterior',fOS.elements.anterior.value));
 
@@ -459,7 +481,7 @@ function problemaValor(t){
 function valida(){
   for(const k of Object.keys(CAMPOS)){
     const el=fOS.elements[k], t=k==='telefone'?limpa(k,el.value):el.value.trim(), maximo=k==='relato'||k==='interno'?20000:5000;
-    el.setCustomValidity(el.required&&!t?(k==='tecnico'?'Escolha o técnico.':'Preencha este campo.')
+    el.setCustomValidity(el.required&&!t?(k==='tecnico'?'Escolha o técnico.':k==='atendente'?'Escolha o atendente.':'Preencha este campo.')
       :t.length>maximo?`Texto longo demais: ${t.length} letras. O máximo é ${maximo}.`
       :k==='prazo'&&t&&!/^20\d\d-/.test(arrumaPrazo(t))?'O ano do prazo tem que ser de 2000 a 2099.'
       :k==='entregue'&&!t&&fOS.elements.status.value==='concluido'?'Para concluir, coloque o nome de quem entregou a máquina ao cliente.'
@@ -479,6 +501,7 @@ function valida(){
   }
   $('#itensErro').textContent=ruim&&ruim+' (por enquanto conta 0 na soma)';
   $('#avisoTecnico').hidden=!atual||!!fOS.elements.tecnico.value;
+  $('#avisoAtendente').hidden=!atual||!!fOS.elements.atendente.value;
   for(const el of document.querySelectorAll('#itens .desc'))el.setCustomValidity(el.value.trim().length>5000?'Texto longo demais. O máximo é 5000 letras.':'');
 }
 // endereços escritos nos detalhes internos viram links para clicar; só http e https
@@ -539,10 +562,7 @@ function preencher(o,pendentes=[],apagar=[]){
   esperaCampo=false;
   edicao++;atual=o;chave=codigoUnico();enviados=new Set();
   sujoDados=false;tinhaPrioridade=false;telSozinho=false;telAceito=null;itensRemovidos=[];$('#bDesfazer').hidden=true;
-  let lembrado='';
-  try{lembrado=localStorage.getItem('assistencia.atendente')||''}catch(e){}
-  if(equipe&&!equipe.some(f=>f.ativo&&f.atendente&&f.nome===lembrado))lembrado='';
-  const v=o||{atendente:lembrado,telefone:DDD};
+  const v=o||{telefone:DDD};
   for(const k of Object.keys(CAMPOS)){
     if(k==='atendente'||k==='tecnico')montaPapel(k,v[k]);
     else if(MARCAS.includes(k))fOS.elements[k].checked=!!v[k];
@@ -844,7 +864,6 @@ async function gravaDados(){
       // com o cursor no campo, só o que está vazio é preenchido
       if(!manual&&(document.activeElement!==campoAut||!campoAut.value.trim()))poeValor(campoAut,formata(somaItens()));
     }
-    try{localStorage.setItem('assistencia.atendente',o.atendente)}catch(e){}
     mostraData();mostraMudou('');$('#bDel').hidden=false;valida();
     return true;
   }
@@ -1036,7 +1055,7 @@ function folha(o,textos){
   const total=String(o.autorizado??'').trim()?lerCentavos(o.autorizado):lista.reduce((t,i)=>t+lerCentavos(i.valor),0);
   return `<div class="folha">
     <img class="logo" src="${esc(LOGO)}" alt="Logo">
-    <div class="l nos"><b>OS Nº</b><span>${esc(o.num)}</span>${o.reentrada||o.expresso?`<div class="avisos">${o.reentrada?`<em class="re">Re-entrada${o.anterior?' da OS nº '+esc(o.anterior):''}</em>`:''}${o.expresso?'<em class="re ex">Balcão expresso</em>':''}</div>`:''}</div>
+    <div class="l nos"><b>OS Nº</b><span>${esc(o.num)}</span>${o.reentrada||o.garantia||o.expresso?`<div class="avisos">${o.reentrada||o.garantia?`<div class="pilha">${o.reentrada?`<em class="re">Re-entrada${o.anterior?' da OS nº '+esc(o.anterior):''}</em>`:''}${o.garantia?'<em class="re ga">Garantia</em>':''}</div>`:''}${o.expresso?'<em class="re ex">Balcão expresso</em>':''}</div>`:''}</div>
     <div class="topo">
       ${l('Atendente',o.atendente)}${l('Data',data(o.data))}${l('Cliente',o.cliente)}${l('Telefone',o.telefone)}${l('Senha do S.O',o.senha,'senha')}
       <div class="l"></div><div class="l"></div>
@@ -1052,7 +1071,7 @@ function folha(o,textos){
     <div class="atencao">${esc(textos.atencao)}</div>
     <div class="fim">${l('Prazo de entrega:',data(o.prazo))}${l('Valor autorizado:',brl(total))}</div>
     <div class="assina">Assinatura do cliente</div>
-    <div class="retira"><b>Retirada sem ordem de serviço</b><div><span>Assinatura</span><span>CPF</span><span>Data</span></div></div>
+    <div class="retira"><b>Retirada sem ordem de serviço</b><p>Para retirar, apresente esta via.<br>Em caso de extravio, preencha os dados abaixo, confirmando que recebeu o serviço desta O.S.</p><div><span>Assinatura</span><span>CPF</span><span>Data</span></div></div>
     <div class="nomeFim">${esc(o.cliente)}</div>
   </div>`;
 }
@@ -1469,7 +1488,7 @@ async function vigia(){
       if(!ocupado&&!sujo()&&!$('#vLista').hidden&&!$('#busca').value&&!document.querySelector('dialog[open]')){location.reload();return}
       $('#telaNova').hidden=false;
     }
-    if(!s.autorizado||ocupado||(s.revisao===revVista&&!listaVelha))return;
+    if(!s.autorizado||ocupado||(s.revisao===revVista&&!listaVelha&&!virouMes()))return;
     let certo=await carregaEquipe();
     if(!$('#vLista').hidden)certo=await listar()&&certo;
     if(!$('#vLogs').hidden)certo=await listaLogs()&&certo;
