@@ -202,6 +202,11 @@
 
 <div id="aviso" role="status" hidden><span id="avisoTexto"></span><button type="button" id="bDesfazer" hidden>Desfazer</button><button type="button" id="avisoFecha" title="Fechar" aria-label="Fechar aviso">✕</button></div>
 <dialog id="zoom"><img alt="Foto do aparelho"><button type="button">Fechar</button></dialog>
+<dialog id="deOnde" aria-label="De onde vem a foto?">
+  <div><button type="button" id="fotoCamera"><span aria-hidden="true">📷</span>Câmera</button><button type="button" id="fotoGaleria"><span aria-hidden="true">🖼️</span>Galeria</button></div>
+  <button type="button" id="fotoCancela">Cancelar</button>
+  <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+</dialog>
 <dialog id="folhaPronta" aria-labelledby="folhaTitulo">
   <h2 id="folhaTitulo">Folha pronta</h2>
   <button type="button" id="folhaImprime" class="p">🖨 Abrir impressão</button>

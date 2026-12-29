@@ -1051,8 +1051,18 @@ function anexar(arquivos){
     if(falhas.length)avisa('Não consegui abrir como imagem (use JPG ou PNG):\n'+falhas.join('\n'),'erro');
   }).finally(()=>preparando--);
 }
-$('#bFoto').onclick=()=>$('#imgs').click();
-$('#imgs').onchange=e=>{const l=[...e.target.files];e.target.value='';anexar(l)};
+// No Android, escolher imagem abre direto a galeria: a tela pergunta antes, câmera ou galeria.
+// O iPhone já pergunta sozinho, e no computador não há o que escolher
+const deOnde=$('#deOnde');
+$('#bFoto').onclick=()=>{
+  if(matchMedia('(pointer:coarse)').matches&&!noIphone())deOnde.showModal();
+  else $('#imgs').click();
+};
+$('#fotoCamera').onclick=()=>{deOnde.close();$('#camera').click()};
+$('#fotoGaleria').onclick=()=>{deOnde.close();$('#imgs').click()};
+$('#fotoCancela').onclick=()=>deOnde.close();
+deOnde.onclick=e=>{if(e.target===deOnde)deOnde.close()}; // tocar fora fecha
+for(const c of ['#imgs','#camera'])$(c).onchange=e=>{const l=[...e.target.files];e.target.value='';anexar(l)};
 const area=$('#area');
 area.ondragover=e=>{e.preventDefault();area.classList.add('sobre')};
 area.ondragleave=()=>area.classList.remove('sobre');
