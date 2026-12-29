@@ -10,11 +10,11 @@ const MARCAS=['prioridade','expresso','reentrada','garantia']; // caixas de marc
 const SITUACOES={sem_tecnico:'Sem técnico',andamento:'Em andamento',aprovacao:'Aguardando aprovação',pecas:'Aguardando peças',
   retirada:'Aguardando retirada',concluido:'Concluído',cancelado:'Cancelado'};
 const EM_SERVICO=['andamento','aprovacao','pecas']; // só nestas o prazo de entrega pode vencer
-const CATEGORIAS={notebook:'Notebook',computador:'Computador',notebook_gamer:'Notebook gamer',computador_gamer:'Computador gamer'};
+const CATEGORIAS={notebook:'Notebook',computador:'Computador',notebook_gamer:'Notebook gamer',computador_gamer:'Computador gamer',all_in_one:'All in One',mini_pc:'Mini PC'};
 // categoria junto do equipamento, sem repetir quando já foi escrita nele ("NOTEBOOK DELL")
 const equipamento=o=>{
   const c=CATEGORIAS[o.categoria]||'', e=o.equipamento||'';
-  return (c&&!(e.toLowerCase()+' ').startsWith(c.toLowerCase()+' ')?c+' '+e:e).toUpperCase();
+  return (c&&!(e.toLowerCase().replace(/-/g,' ')+' ').startsWith(c.toLowerCase()+' ')?c+' '+e:e).toUpperCase();
 };
 const situacao=o=>o.status==='andamento'&&!o.tecnico?'sem_tecnico':o.status;
 
@@ -1092,7 +1092,7 @@ function folha(o,textos){
     <div class="atencao">${esc(textos.atencao)}</div>
     <div class="fim">${l('Prazo de entrega:',data(o.prazo))}${l('Valor autorizado:',brl(total))}</div>
     <div class="assina">Assinatura do cliente</div>
-    <div class="retira"><b>Retirada sem ordem de serviço</b><p>Para retirar, apresente esta via.<br>Em caso de extravio, preencha os dados abaixo, confirmando que recebeu o serviço desta O.S.</p><div><span>Assinatura</span><span>CPF</span><span>Data</span></div></div>
+    <div class="retira"><b>Retirada sem ordem de serviço</b><p>Para retirar, apresente esta via.<br>Em caso de extravio, preencha os dados abaixo, confirmando que recebeu o serviço e a máquina desta O.S.</p><div><span>Assinatura</span><span>CPF</span><span>Data</span></div></div>
     <div class="nomeFim">${esc(o.cliente)}</div>
   </div>`;
 }

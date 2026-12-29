@@ -94,7 +94,8 @@ OBRIGATORIOS = ('cliente', 'telefone', 'equipamento')
 MAIUSCULAS = ('cliente', 'equipamento')  # gravados assim, não importa como foram digitados
 CAMPOS = (*TEXTOS, 'categoria', 'prazo', 'autorizado', 'status')
 MARCAS = {'prioridade': 'Prioridade', 'expresso': 'Balcão expresso', 'reentrada': 'Re-entrada', 'garantia': 'Garantia'}  # caixas da ficha: sim ou não
-CATEGORIAS = ('', 'notebook', 'computador', 'notebook_gamer', 'computador_gamer', 'outro')  # '' = não informada
+CATEGORIAS = ('', 'notebook', 'computador', 'notebook_gamer', 'computador_gamer', 'all_in_one', 'mini_pc',
+              'outro')  # '' = não informada
 
 # status gravado: nome na tela. "Sem técnico" não é gravado: é a OS em andamento sem técnico
 STATUS = {'andamento': 'Em andamento', 'aprovacao': 'Aguardando aprovação', 'pecas': 'Aguardando peças',
@@ -138,7 +139,7 @@ ACOES = {
     'aparelhos': ('aparelho_entrou', 'aparelho_nome'),
 }
 NOMES_CATEGORIA = {'notebook': 'Notebook', 'computador': 'Computador', 'notebook_gamer': 'Notebook gamer',
-                   'computador_gamer': 'Computador gamer', 'outro': 'Outro'}
+                   'computador_gamer': 'Computador gamer', 'all_in_one': 'All in One', 'mini_pc': 'Mini PC', 'outro': 'Outro'}
 
 log = logging.getLogger('assistencia')
 
