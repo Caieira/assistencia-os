@@ -12,7 +12,7 @@
 <header>
   <button type="button" id="marca" title="Voltar ao início e limpar os filtros" aria-label="Assistência OS: voltar ao início"></button>
   <h1>Ordens de Serviço</h1>
-  <input id="busca" type="search" placeholder="🔍 Buscar por nº da OS, nome ou telefone" aria-label="Buscar OS" autocomplete="off">
+  <input id="busca" type="search" placeholder="🔍 Nº da OS, nome, telefone ou equipamento" aria-label="Buscar OS" autocomplete="off">
 </header>
 <div id="faixas">
   <div id="semConexao" class="faixa erro" role="alert" hidden>Sem conexão com o servidor. O que você digitou continua na tela: não feche esta página e salve de novo quando a conexão voltar.</div>
@@ -81,7 +81,7 @@
 <form id="vOS" hidden autocomplete="off" novalidate>
   <fieldset><legend id="titulo">Nova OS</legend><div class="g">
     <div class="c12 marcas"><label class="marca prioridade"><input type="checkbox" name="prioridade">Prioridade</label><label class="marca expresso"><input type="checkbox" name="expresso">Balcão expresso (feito na hora)</label><label class="marca reentrada"><input type="checkbox" name="reentrada">Re-entrada (voltou com problema)</label><label class="marca garantia"><input type="checkbox" name="garantia">Garantia</label><button type="button" id="bReentrada" hidden>↩ Fazer re-entrada</button></div>
-    <div class="c12" id="quadroRe" hidden><b>RE-ENTRADA</b><label>Nº da OS anterior<input name="anterior" inputmode="numeric" placeholder="se souber"></label><button type="button" id="bAnterior">Abrir a OS anterior</button></div>
+    <div class="c12" id="quadroRe" hidden><b>RE-ENTRADA</b><label>Nº da OS anterior<input name="anterior" inputmode="numeric" placeholder="se souber"></label><button type="button" id="bAnterior">Abrir a OS anterior</button><span id="infoAnterior" role="status"></span></div>
     <label>Status<select name="status"><option value="andamento">Em andamento</option><option value="aprovacao">Aguardando aprovação</option><option value="pecas">Aguardando peças</option><option value="retirada">Aguardando retirada</option><option value="concluido">Concluído</option><option value="cancelado">Cancelado</option></select></label>
     <div class="campo"><label for="sAtendente">Atendente *</label>
       <div class="comBotao"><select name="atendente" id="sAtendente" required></select><button type="button" data-novo="atendente" title="Cadastrar atendente" aria-label="Cadastrar atendente">+</button></div>
@@ -90,17 +90,20 @@
       <div class="comBotao"><select name="tecnico" id="sTecnico" required></select><button type="button" data-novo="tecnico" title="Cadastrar técnico" aria-label="Cadastrar técnico">+</button></div>
       <small id="avisoTecnico" class="falta" role="status" hidden>Escolha o técnico para poder salvar</small></div>
     <label>Data (automática)<output id="data"></output></label>
+    <div class="c12" id="quadroAviso" hidden><span id="avisoCliente" role="status"></span><button type="button" id="bAvisei">Avisei o cliente</button><button type="button" id="bNaoAvisei">Desfazer</button></div>
     <label class="c12" id="quadroMotivo" hidden>Motivo do cancelamento *<textarea name="motivo" placeholder="Por que esta OS foi cancelada?"></textarea><small id="avisoMotivo" class="falta" role="status">Escreva o motivo para poder salvar</small></label>
     <div class="campo doCliente"><label for="cCliente">Cliente *</label><input name="cliente" id="cCliente" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugestoes"><ul id="sugestoes" role="listbox" aria-label="Clientes já cadastrados" hidden></ul></div>
     <div class="campo"><label for="cTelefone">Telefone *</label>
       <div class="comBotao"><input name="telefone" id="cTelefone" type="tel" required><a id="bZap" class="zap" title="Abrir a conversa no WhatsApp" aria-label="Abrir a conversa no WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iZap"/></svg></a></div>
       <small id="avisoTel" class="ruim" role="status"></small></div>
     <label>Senha do S.O<input name="senha" spellcheck="false" autocapitalize="off"></label>
+    <div class="c12" id="historico" role="status" hidden></div>
     <label>Categoria<select name="categoria"><option value="">Escolha…</option><option value="notebook">Notebook</option><option value="computador">Computador</option><option value="notebook_gamer">Notebook gamer</option><option value="computador_gamer">Computador gamer</option><option value="all_in_one">All in One</option><option value="mini_pc">Mini PC</option><option value="outro">Outro</option></select></label>
     <label class="c9">Equipamento *<input name="equipamento" required></label>
-    <label class="c6">Peças<input name="pecas" placeholder="1 HD, 1 SSD, placa mãe, 4 pentes de memória"></label>
+    <div class="campo c6"><label for="cPecas">Peças</label><input name="pecas" id="cPecas" placeholder="1 HD, 1 SSD, placa mãe, 4 pentes de memória">
+      <div id="bPecas" role="group" aria-label="Pôr ou tirar do campo Peças"><button type="button" value="COM FONTE">Com fonte</button><button type="button" value="SEM FONTE">Sem fonte</button><button type="button" value="BATERIA INTERNA">Bateria interna</button><button type="button" value="BATERIA NÃO TESTADA">Bateria não testada</button></div></div>
     <label><span>Entregue por<span id="obrigaEntregue" hidden> *</span></span><input name="entregue" list="nomes"><small id="avisoEntregue" class="falta" role="status" hidden>Quem entregou a máquina ao cliente?</small></label>
-    <label>Data de saída (automática)<output id="saida"></output></label>
+    <label>Data de saída (automática)<output id="saida"></output><small id="garantia90"></small></label>
   </div><datalist id="nomes"></datalist></fieldset>
   <fieldset><legend>Cálculo</legend>
     <label class="c12 relato">Relato / o que fazer<textarea name="relato"></textarea></label>
@@ -206,6 +209,39 @@
   <div><button type="button" id="fotoCamera"><span aria-hidden="true">📷</span>Câmera</button><button type="button" id="fotoGaleria"><span aria-hidden="true">🖼️</span>Galeria</button></div>
   <button type="button" id="fotoCancela">Cancelar</button>
   <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+</dialog>
+<dialog id="menuStatus" aria-labelledby="menuTitulo">
+  <h2 id="menuTitulo"></h2>
+  <button type="button" value="andamento"><span class="st andamento">Em andamento</span></button>
+  <button type="button" value="aprovacao"><span class="st aprovacao">Aguardando aprovação</span></button>
+  <button type="button" value="pecas"><span class="st pecas">Aguardando peças</span></button>
+  <button type="button" value="retirada"><span class="st retirada">Aguardando retirada</span></button>
+  <button type="button" value="concluido"><span class="st concluido">Concluído</span></button>
+  <button type="button" value="cancelado"><span class="st cancelado">Cancelado</span></button>
+  <button type="button" id="menuAvisei" hidden>✓ Avisei o cliente</button>
+</dialog>
+<dialog id="entrega" aria-labelledby="entregaTitulo">
+  <form id="fEntrega" autocomplete="off" novalidate>
+    <h2 id="entregaTitulo"></h2>
+    <p id="entregaOS"></p>
+    <div class="como" role="radiogroup" aria-labelledby="entregaPergunta">
+      <b id="entregaPergunta">O serviço foi cancelado?</b>
+      <label class="concluido"><input type="radio" name="fim" value="concluido">Não, foi concluído</label>
+      <label class="cancelado"><input type="radio" name="fim" value="cancelado">Sim, cancelado</label>
+    </div>
+    <label id="entregaMotivo" hidden>Motivo do cancelamento *<textarea name="motivo" maxlength="5000"></textarea></label>
+    <label><span id="entregaQuem"></span><input name="quem" maxlength="5000"></label>
+    <div id="entregaNomes" role="group" aria-label="Funcionários"></div>
+    <p id="entregaErro" class="ruim" role="alert"></p>
+    <div class="bar"><button class="p">Salvar</button><button type="button" id="entregaVolta">Voltar</button></div>
+  </form>
+</dialog>
+<dialog id="fim" aria-labelledby="fimTitulo">
+  <h2 id="fimTitulo"></h2>
+  <p>Como o serviço terminou?</p>
+  <button type="button" value="concluido"><span class="st concluido">Concluído</span></button>
+  <button type="button" value="cancelado"><span class="st cancelado">Cancelado</span></button>
+  <button type="button" value="nao">A máquina ainda não saiu (apaga o nome)</button>
 </dialog>
 <dialog id="folhaPronta" aria-labelledby="folhaTitulo">
   <h2 id="folhaTitulo">Folha pronta</h2>

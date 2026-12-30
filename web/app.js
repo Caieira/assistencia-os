@@ -9,19 +9,31 @@ const MARCAS=['prioridade','expresso','reentrada','garantia']; // caixas de marc
 // "Sem técnico" não é gravado: é a OS em andamento que ainda não tem técnico
 const SITUACOES={sem_tecnico:'Sem técnico',andamento:'Em andamento',aprovacao:'Aguardando aprovação',pecas:'Aguardando peças',
   retirada:'Aguardando retirada',concluido:'Concluído',cancelado:'Cancelado'};
-const EM_SERVICO=['andamento','aprovacao','pecas']; // só nestas o prazo de entrega pode vencer
+const PRAZO_CORRE=['andamento','pecas']; // só nestas o prazo de entrega pode vencer; esperando aprovação, não
 const CATEGORIAS={notebook:'Notebook',computador:'Computador',notebook_gamer:'Notebook gamer',computador_gamer:'Computador gamer',all_in_one:'All in One',mini_pc:'Mini PC'};
 // categoria junto do equipamento, sem repetir quando já foi escrita nele ("NOTEBOOK DELL")
 const equipamento=o=>{
   const c=CATEGORIAS[o.categoria]||'', e=o.equipamento||'';
   return (c&&!(e.toLowerCase().replace(/-/g,' ')+' ').startsWith(c.toLowerCase()+' ')?c+' '+e:e).toUpperCase();
 };
+const FINAIS=['concluido','cancelado'];
 const situacao=o=>o.status==='andamento'&&!o.tecnico?'sem_tecnico':o.status;
 
 // ---------- texto, datas e dinheiro ----------
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const data=s=>s?String(s).split('-').reverse().join('/'):'';
 const hoje=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+// dias do calendário entre um dia e hoje, e um dia somado de tantos outros
+const diasDesde=d=>d?Math.round((Date.parse(hoje())-Date.parse(String(d).slice(0,10)))/864e5):0;
+const somaDias=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10);
+const haDias=d=>{const n=diasDesde(d);return n<1?'hoje':n===1?'ontem':`há ${n} dias`};
+const maiuscula=t=>t.charAt(0).toUpperCase()+t.slice(1);
+// 90 dias depois da entrega: é o prazo que a loja consulta quando a máquina volta. Só conta, não marca garantia sozinho
+const DIAS_GARANTIA=90;
+function noventaDias(saida){
+  const fim=somaDias(saida,DIAS_GARANTIA), dentro=hoje()<=fim;
+  return {dentro,texto:dentro?`${DIAS_GARANTIA} dias até ${data(fim)}`:`os ${DIAS_GARANTIA} dias acabaram em ${data(fim)}`};
+}
 // Lê UM valor bem escrito e devolve centavos inteiros; vazio = 0; null = não dá para entender.
 // Regras no CONTRATO.md, iguais às do servidor. Nunca adivinha: "100+50" e "1.250.50" são inválidos.
 function leValor(v){
@@ -197,7 +209,7 @@ const consulta=mais=>new URLSearchParams({busca:$('#busca').value.trim(),...filt
 const diaMes=p=>p?p.slice(8)+'/'+p.slice(5,7):'';
 // dia/mês do prazo, com destaque quando vence hoje ou já venceu
 function prazoCurto(o){
-  const p=o.prazo||'', h=hoje(), classe=!p||!EM_SERVICO.includes(o.status)||p>h?'':p===h?'vence':'venceu';
+  const p=o.prazo||'', h=hoje(), classe=!p||!PRAZO_CORRE.includes(o.status)||p>h?'':p===h?'vence':'venceu';
   return `<span class="${classe}"${classe?` title="${classe==='vence'?'Entregar hoje':'Prazo vencido'}"`:''}>${esc(diaMes(p))}</span>`;
 }
 // OS finalizadas em meses que já passaram ficam em abas, uma por mês, no fim da lista.
@@ -208,7 +220,14 @@ const mesesAbertos=new Set();
 let atualFechado=false; // a pessoa minimizou a aba do mês atual
 let mesVisto=''; // o mês em que a lista foi montada: quando vira, ela é refeita sozinha
 const virouMes=()=>!$('#vLista').hidden&&mesVisto!==hoje().slice(0,7);
-const linhaOS=o=>`<tr data-n="${esc(o.num)}" data-s="${esc(situacao(o))}" class="${MARCAS.filter(k=>o[k]).join(' ')}" title="${esc(MARCAS.filter(k=>o[k]).map(k=>CAMPOS[k]).join(' e '))}" tabindex="0"><td>${esc(o.num)}</td><td>${esc(data(o.data))}</td><td>${esc(o.cliente)}</td><td><span class="tel">${esc(o.telefone)}${linkZap(o.telefone)?`<a class="zap" href="${esc(linkZap(o.telefone))}" title="Abrir a conversa no WhatsApp" aria-label="WhatsApp de ${esc(o.cliente)}">${iconeZap}</a>`:''}</span></td><td>${esc(o.tecnico||'—')}</td><td>${esc(equipamento(o))}</td><td>${esc(brl(Number(o.total_centavos)||0))}</td><td>${prazoCurto(o)}</td><td><span title="${esc(data(o.saida))}">${esc(diaMes(o.saida))}</span></td><td><span class="st ${esc(situacao(o))}">${esc(SITUACOES[situacao(o)]||o.status)}</span>${o.prioridade?'<b class="urgente" role="img" aria-label="Prioridade">!</b>':''}${o.reentrada?' <span class="st reentrada">Re-entrada</span>':''}${o.garantia?' <span class="st garantia">Garantia</span>':''}${o.expresso?' <span class="st expresso">Balcão expresso</span>':''}</td></tr>`;
+// embaixo do status: há quanto tempo está parada, ou se o cliente já sabe que a máquina está pronta
+function passo(o){
+  if(FINAIS.includes(o.status))return '';
+  const desde=o.status_em||o.data, n=diasDesde(desde);
+  if(o.status==='retirada')return o.avisado_em?`<small class="passo">cliente avisado ${haDias(o.avisado_em)}</small>`:'<small class="passo falta">cliente não avisado</small>';
+  return n>1?`<small class="passo" title="Sem mudar de status desde ${esc(data(desde.slice(0,10)))}">parada há ${n} dias</small>`:'';
+}
+const linhaOS=o=>`<tr data-n="${esc(o.num)}" data-s="${esc(situacao(o))}" class="${MARCAS.filter(k=>o[k]).join(' ')}" title="${esc(MARCAS.filter(k=>o[k]).map(k=>CAMPOS[k]).join(' e '))}" tabindex="0"><td>${esc(o.num)}</td><td>${esc(data(o.data))}</td><td>${esc(o.cliente)}</td><td><span class="tel">${esc(o.telefone)}${linkZap(o.telefone)?`<a class="zap" href="${esc(linkZap(o.telefone))}" title="Abrir a conversa no WhatsApp" aria-label="WhatsApp de ${esc(o.cliente)}">${iconeZap}</a>`:''}</span></td><td>${esc(o.tecnico||'—')}</td><td>${esc(equipamento(o))}</td><td>${esc(brl(Number(o.total_centavos)||0))}</td><td>${prazoCurto(o)}</td><td><span title="${esc(data(o.saida)+(o.saida&&o.status==='concluido'?` (${noventaDias(o.saida).texto})`:''))}">${esc(diaMes(o.saida))}</span></td><td><button type="button" class="st ${esc(situacao(o))}" title="Mudar o status" aria-haspopup="dialog">${esc(SITUACOES[situacao(o)]||o.status)}</button>${o.prioridade?'<b class="urgente" role="img" aria-label="Prioridade">!</b>':''}${o.reentrada?' <span class="st reentrada">Re-entrada</span>':''}${o.garantia?' <span class="st garantia">Garantia</span>':''}${o.expresso?' <span class="st expresso">Balcão expresso</span>':''}${passo(o)}</td></tr>`;
 const abaMes=m=>`<tr class="mes"><td colspan="10"><button type="button" data-mes="${esc(m.mes)}" aria-expanded="${!!(m.os||m.aberta)}"><i></i>${esc(nomeMes(m.mes))}${m.atual?' (mês atual)':''}<b>${esc(m.quantidade)} OS</b></button></td></tr>`+(m.os||[]).map(linhaOS).join('');
 let listaNaTela='';
 async function listar(){
@@ -226,7 +245,7 @@ async function listar(){
   if(p!==pedidoLista)return true; // já existe uma busca mais nova
   if(mesVisto!==mes)atualFechado=false; // o mês novo começa expandido
   listaVelha=false;mesVisto=mes;
-  const corpo=$('#lista tbody'), ativo=document.activeElement?.closest?.('#lista [data-n],#lista [data-mes]')?.dataset, foco=ativo&&(ativo.n?`tr[data-n="${CSS.escape(ativo.n)}"]`:`[data-mes="${CSS.escape(ativo.mes)}"]`);
+  const corpo=$('#lista tbody'), ativo=document.activeElement?.closest?.('#lista [data-n],#lista [data-mes]')?.dataset, foco=ativo&&(ativo.n?`tr[data-n="${CSS.escape(ativo.n)}"]`+(document.activeElement.matches('button.st')?' button.st':''):`[data-mes="${CSS.escape(ativo.mes)}"]`);
   const meses=r.meses||[];
   const comAba=separa&&(r.os.length||meses.length), some=comAba&&atualFechado;
   const html=(comAba?abaMes({mes,quantidade:r.quantidade,atual:true,aberta:!some}):'')+(some?'':r.os.map(linhaOS).join('')
@@ -300,6 +319,8 @@ $('#busca').onkeydown=async e=>{
 };
 $('#lista tbody').onclick=e=>{
   if(e.target.closest('a.zap'))return; // vai para o WhatsApp, não abre a OS
+  const st=e.target.closest('button.st');
+  if(st){if(!ocupado)abreMenuStatus(st);return} // muda o status sem abrir a OS
   const mes=e.target.closest('[data-mes]')?.dataset.mes, n=e.target.closest('tr')?.dataset.n;
   if(mes){
     if(mes===mesVisto)atualFechado=!atualFechado;
@@ -307,6 +328,123 @@ $('#lista tbody').onclick=e=>{
     listar();
   }
   else if(n)abrir(+n);
+};
+// ---------- mudar o status na própria lista ----------
+const menuStatus=$('#menuStatus'), entrega=$('#entrega'), fEntrega=$('#fEntrega');
+let escolhida=null; // {num, antes: etapa que a pessoa viu na lista}
+function abreMenuStatus(b){
+  const tr=b.closest('tr'), perto=!noCelular();
+  escolhida={num:+tr.dataset.n,antes:tr.dataset.s};
+  $('#menuTitulo').textContent=`OS nº ${escolhida.num} · ${tr.cells[2].textContent}`;
+  for(const x of menuStatus.querySelectorAll('button[value]')){
+    x.disabled=x.value===(escolhida.antes==='sem_tecnico'?'andamento':escolhida.antes);
+    x.toggleAttribute('aria-current',x.disabled);
+  }
+  $('#menuAvisei').hidden=escolhida.antes!=='retirada';
+  menuStatus.classList.toggle('perto',perto);
+  menuStatus.showModal();
+  menuStatus.querySelector('button:enabled').focus();
+  if(perto){ // embaixo da etiqueta; sem espaço, em cima
+    const r=b.getBoundingClientRect(), a=menuStatus.offsetHeight, l=menuStatus.offsetWidth;
+    menuStatus.style.left=Math.max(8,Math.min(r.left,innerWidth-l-8))+'px';
+    menuStatus.style.top=Math.max(8,r.bottom+4+a>innerHeight?r.top-a-4:r.bottom+4)+'px';
+  }else menuStatus.style.left=menuStatus.style.top='';
+}
+for(const t of ['scroll','resize'])addEventListener(t,()=>{if(menuStatus.open&&menuStatus.classList.contains('perto'))menuStatus.close()});
+menuStatus.onclick=e=>{
+  if(e.detail>1)return; // sobra do clique duplo que abriu o menu
+  const b=e.target.closest('button[value]');
+  if(b||e.target===menuStatus)menuStatus.close();
+  if(b)comTrava(()=>trocaStatus(escolhida,b.value));
+};
+$('#menuAvisei').onclick=e=>{
+  if(e.detail>1)return;
+  menuStatus.close();
+  const {num}=escolhida;
+  comTrava(async()=>{
+    try{
+      await gravaAviso(await api('/api/os/'+num),true);await listar();
+      $(`#lista tr[data-n="${num}"] button.st`)?.focus({preventScroll:true});avisa(`OS nº ${num}: cliente avisado hoje.`,'ok');
+    }catch(erro){avisa(`O aviso da OS nº ${num} não foi gravado. ${erro.message}`,'erro');listar()}
+  });
+};
+// manda só o aviso ao cliente. Mudou outra coisa em outro aparelho: tenta de novo sobre a versão nova
+async function gravaAviso(o,avisado){
+  for(let vez=0;;vez++){
+    try{return await api('/api/os/'+o.num,{metodo:'PUT',json:{versao:o.versao,avisado}})}
+    catch(e){
+      const a=e.status===409&&e.dados?.atual;
+      if(!a||a.ident!==o.ident||vez>2)throw e;
+      o=a;
+    }
+  }
+}
+async function trocaStatus({num,antes},st){
+  let o;
+  try{o=await api('/api/os/'+num)}
+  catch(e){avisa(`O status da OS nº ${num} não mudou. ${e.message}`,'erro');listar();return}
+  if(situacao(o)!==antes){
+    avisa(`O status da OS nº ${num} não mudou: em outro aparelho, ela já passou para "${SITUACOES[situacao(o)]}". Confira e escolha de novo.`,'erro');listar();return;
+  }
+  if(FINAIS.includes(st)){abreEntrega(o,st);return}
+  if(FINAIS.includes(o.status)&&!confirm(`Reabrir a OS nº ${num}?\n\nSaem da OS: ${o.status==='cancelado'?'o motivo do cancelamento, ':''}o nome de quem entregou e a data de saída.`))return;
+  const erro=await gravaStatus(o,{status:st});
+  if(erro)avisa(`O status da OS nº ${num} não mudou. ${erro}`,'erro');
+}
+// manda só o que muda, para não mexer no resto da OS. Devolve o texto do erro, ou '' se gravou
+async function gravaStatus(o,campos){
+  const chaves=['status','entregue','motivo'];
+  for(let vez=0;;vez++){
+    try{await api('/api/os/'+o.num,{metodo:'PUT',json:{versao:o.versao,...campos}});break}
+    catch(e){
+      const a=e.status===409&&e.dados?.atual;
+      if(!a||a.ident!==o.ident)return e.message;
+      if(chaves.every(k=>a[k]===(campos[k]??o[k])))break; // já tinha gravado: só a resposta se perdeu
+      if(vez>2||chaves.some(k=>a[k]!==o[k]))return 'Ela mudou em outro aparelho agora há pouco. Feche e escolha de novo.';
+      o=a; // mudou outra coisa, como uma foto: tenta de novo sobre a versão nova
+    }
+  }
+  await listar();
+  $(`#lista tr[data-n="${o.num}"] button.st`)?.focus({preventScroll:true});
+  avisa(`OS nº ${o.num}: ${SITUACOES[campos.status]}.`,'ok');
+  return '';
+}
+// concluir ou cancelar pela lista: só o que falta saber quando a máquina sai
+let entregando=null;
+function mostraEntrega(){
+  const cancela=fEntrega.elements.fim.value==='cancelado', quem=fEntrega.elements.quem.value.trim();
+  $('#entregaMotivo').hidden=!cancela;
+  $('#entregaQuem').textContent=cancela?'Quem entregou a máquina (se ela já saiu)':'Quem entregou a máquina *';
+  for(const b of $('#entregaNomes').children)b.setAttribute('aria-pressed',b.value.toUpperCase()===quem.toUpperCase());
+}
+function abreEntrega(o,st){
+  entregando=o;
+  $('#entregaTitulo').textContent='OS nº '+o.num;
+  $('#entregaOS').textContent=o.cliente+' · '+equipamento(o);
+  fEntrega.elements.fim.value=st;fEntrega.elements.quem.value=o.entregue;fEntrega.elements.motivo.value=o.motivo;
+  $('#entregaNomes').replaceChildren(...(equipe||[]).filter(f=>f.ativo).map(f=>{
+    const b=document.createElement('button');b.type='button';b.value=f.nome;b.textContent=f.nome.toUpperCase();
+    b.onclick=()=>{fEntrega.elements.quem.value=f.nome;$('#entregaErro').textContent='';mostraEntrega()};
+    return b;
+  }));
+  $('#entregaErro').textContent='';mostraEntrega();
+  entrega.showModal();
+  if(!noCelular())fEntrega.elements[st==='cancelado'?'motivo':'quem'].focus(); // no celular, o teclado cobriria os nomes
+}
+fEntrega.oninput=()=>{$('#entregaErro').textContent='';mostraEntrega()};
+$('#entregaVolta').onclick=()=>entrega.close();
+fEntrega.onsubmit=e=>{
+  e.preventDefault();
+  const {fim:como,quem,motivo}=fEntrega.elements, campos={status:como.value,entregue:quem.value.trim(),motivo:como.value==='cancelado'?motivo.value.trim():''};
+  const falta=campos.status==='concluido'&&!campos.entregue?[quem,'Diga quem entregou a máquina ao cliente.']:campos.status==='cancelado'&&!campos.motivo?[motivo,'Escreva o motivo do cancelamento.']:null;
+  if(falta){$('#entregaErro').textContent=falta[1];falta[0].focus();return}
+  comTrava(async()=>{
+    const b=fEntrega.querySelector('button.p');b.disabled=true;
+    try{
+      const erro=await gravaStatus(entregando,campos);
+      if(erro)$('#entregaErro').textContent='Não foi salvo. '+erro;else entrega.close();
+    }finally{b.disabled=false}
+  });
 };
 $('#lista tbody').onkeydown=e=>{if(e.key==='Enter'&&e.target.dataset.n)abrir(+e.target.dataset.n)};
 $('#bLista').onclick=()=>{if(podeSair()){pedido++;ir('vLista');listar()}};
@@ -358,11 +496,12 @@ function recebeEquipe(lista){
   }
   $('#nomes').replaceChildren(...equipe.filter(f=>f.ativo).map(f=>new Option('',f.nome)));
   $('#equipe').replaceChildren(...equipe.map(f=>{
-    const li=document.createElement('li'), nome=document.createElement('strong'), papeis=document.createElement('span'), b=document.createElement('button');
+    const li=document.createElement('li'), nome=document.createElement('strong'), papeis=document.createElement('span'), b=document.createElement('button'), x=document.createElement('button');
     nome.textContent=f.nome.toUpperCase();
     papeis.textContent=[f.atendente&&'Atendente',f.tecnico&&'Técnico'].filter(Boolean).join(' e ')+(f.ativo?'':' (não trabalha mais na loja)');
     b.type='button';b.textContent='Editar';b.setAttribute('aria-label','Editar '+f.nome);b.onclick=()=>abreFunc(f);
-    li.className=f.ativo?'':'saiu';li.append(nome,papeis,b);
+    x.type='button';x.className='exclui';x.textContent='Excluir';x.setAttribute('aria-label','Excluir '+f.nome);x.onclick=e=>{if(e.detail<2)excluiFunc(f)};
+    li.className=f.ativo?'':'saiu';li.append(nome,papeis,b,x);
     return li;
   }));
 }
@@ -385,6 +524,15 @@ function abreFunc(f,papel=''){
   $('#funcErro').textContent='';
   $('#func').showModal();$('#funcNome').focus();
 }
+const excluiFunc=f=>comTrava(async()=>{
+  const nome=f.nome.toUpperCase();
+  if(!confirm(`Excluir ${nome} da lista de funcionários?\n\nAs OS que já têm este nome continuam iguais. Ele sai das listas de escolha e do filtro da lista de OS.`))return;
+  try{await api('/api/funcionarios/'+f.id,{metodo:'DELETE'})}
+  catch(e){if(e.status!==404){avisa(`${nome} não foi excluído. ${e.message}`,'erro');return}} // 404: já tinha sido excluído
+  pedidoEquipe++; // uma lista pedida antes não vale mais
+  recebeEquipe((equipe||[]).filter(x=>x.id!==f.id));
+  avisa(`${nome} excluído da lista.`,'ok');
+});
 $('#bFunc').onclick=()=>abreFunc(null);
 for(const b of document.querySelectorAll('[data-novo]'))b.onclick=()=>abreFunc(null,b.dataset.novo);
 $('#funcCancela').onclick=()=>$('#func').close();
@@ -455,6 +603,7 @@ function lerOS(){
   if(!manual)o.autorizado=''; // automático = soma dos itens
   if(!o.reentrada)o.anterior='';
   if(o.status!=='cancelado')o.motivo='';
+  if(o.entregue&&FINAIS.includes(o.status))o.senha=''; // entregue: o servidor também apaga a senha
   o.itens=lerItens();
   return o;
 }
@@ -513,8 +662,9 @@ function valida(){
   $('#bReentrada').hidden=atual?.status!=='concluido';
   $('#obrigaEntregue').hidden=fOS.elements.status.value!=='concluido';
   fOS.elements.prioridade.disabled=semPrioridade();
-  $('#avisoEntregue').hidden=$('#obrigaEntregue').hidden||!!fOS.elements.entregue.value.trim();
-  mostraLinks();mostraSaida();
+  $('#avisoEntregue').hidden=!entregueSemFim()&&($('#obrigaEntregue').hidden||!!fOS.elements.entregue.value.trim());
+  $('#avisoEntregue').textContent=entregueSemFim()?'Se já saiu, mude o status para Concluído ou Cancelado':'Quem entregou a máquina ao cliente?';
+  mostraLinks();mostraSaida();mostraPecas();mostraAvisado();mostraAnterior();pedeHistorico();
   let ruim='';
   for(const el of document.querySelectorAll('#itens .valor')){
     const p=problemaValor(el.value);el.setCustomValidity(p);ruim||=p;
@@ -523,6 +673,102 @@ function valida(){
   $('#avisoTecnico').hidden=!atual||!!fOS.elements.tecnico.value;
   $('#avisoAtendente').hidden=!atual||!!fOS.elements.atendente.value;
   for(const el of document.querySelectorAll('#itens .desc'))el.setCustomValidity(el.value.trim().length>5000?'Texto longo demais. O máximo é 5000 letras.':'');
+}
+// ---------- atalhos do campo Peças ----------
+// o campo continua livre: o botão só põe ou tira um trecho, sem mexer no resto do que foi escrito
+const campoPecas=fOS.elements.pecas, OUTRA_FONTE={'COM FONTE':'SEM FONTE','SEM FONTE':'COM FONTE'};
+// onde está o trecho, entre vírgulas, barras ou ponto e vírgula, sem diferenciar acento
+function achaPeca(t,peca){
+  for(const m of t.matchAll(/[^,;\/]+/g))if(simples(m[0]).replace(/\s+/g,' ')===simples(peca)){
+    const i=m.index+m[0].length-m[0].trimStart().length;
+    return {i,f:i+m[0].trim().length};
+  }
+  return null;
+}
+function mostraPecas(){for(const b of $('#bPecas').children)b.setAttribute('aria-pressed',!!achaPeca(campoPecas.value,b.value))}
+$('#bPecas').onclick=e=>{
+  const b=e.target.closest('button');if(!b||e.detail>1)return;
+  let t=campoPecas.value;
+  const tem=achaPeca(t,b.value), outra=!tem&&OUTRA_FONTE[b.value]&&achaPeca(t,OUTRA_FONTE[b.value]);
+  if(tem){ // tira o trecho e um separador
+    const antes=t.slice(0,tem.i).replace(/\s*[,;\/]\s*$/,''), depois=t.slice(tem.f);
+    t=antes.trim()?antes+depois:depois.replace(/^\s*[,;\/]\s*/,'');
+  }
+  else if(outra)t=t.slice(0,outra.i)+b.value+t.slice(outra.f); // com e sem fonte: um troca o outro
+  else t=t.trim()?t.trimEnd().replace(/\s*[,;\/]$/,'')+', '+b.value:b.value;
+  campoPecas.value=t;marcaSujo();valida();
+};
+// ---------- aviso ao cliente de que a máquina está pronta ----------
+function mostraAvisado(){
+  const em=atual?.avisado_em, pronta=atual?.status==='retirada'&&fOS.elements.status.value==='retirada'&&!atual.excluida;
+  $('#quadroAviso').hidden=!pronta;
+  if(!pronta)return;
+  $('#quadroAviso').classList.toggle('falta',!em);
+  $('#avisoCliente').textContent=em?`Cliente avisado ${haDias(em)}, ${data(em.slice(0,10))} às ${em.slice(11,16)}`:'O cliente ainda não foi avisado que a máquina está pronta';
+  $('#bAvisei').textContent=em?'Avisei de novo':'Avisei o cliente';$('#bNaoAvisei').hidden=!em;
+}
+// grava na hora, sem salvar nem perder o que está sendo digitado na ficha
+const marcaAviso=sim=>comTrava(async()=>{
+  const base=atual, e=edicao;
+  let r;
+  try{r=await gravaAviso(base,sim)}
+  catch(erro){avisa(`O aviso não foi gravado. ${erro.message}`,'erro');return}
+  if(atual!==base||edicao!==e)return;
+  if(conteudo(r)===conteudo(base)){atual=r;juntaFotos(r);mostraAvisado()}
+  else recarrega(r); // outro aparelho mudou a ficha no mesmo momento
+  avisa(sim?`OS nº ${r.num}: cliente avisado hoje.`:`OS nº ${r.num}: aviso desfeito.`,'ok');
+});
+$('#bAvisei').onclick=e=>{if(e.detail<2)marcaAviso(true)};
+$('#bNaoAvisei').onclick=e=>{if(e.detail<2)marcaAviso(false)};
+// ---------- re-entrada: a OS anterior ainda está nos 90 dias? ----------
+let anteriorVista=null, relogioAnterior;
+function mostraAnterior(){
+  const n=fOS.elements.reentrada.checked?limpa('anterior',fOS.elements.anterior.value):'';
+  if(n===anteriorVista)return;
+  anteriorVista=n;clearTimeout(relogioAnterior);$('#infoAnterior').textContent='';
+  if(!/^\d{1,9}$/.test(n)||+n===atual?.num)return;
+  relogioAnterior=setTimeout(async()=>{
+    let t;
+    try{
+      const o=await api('/api/os/'+n), v=o.status==='concluido'&&o.saida&&noventaDias(o.saida);
+      t=`OS nº ${o.num}, ${o.cliente}, ${equipamento(o)}: `+(v?`entregue ${haDias(o.saida)}, ${v.texto}`:o.saida?`${SITUACOES[o.status].toLowerCase()}, saiu ${haDias(o.saida)}`:`ainda não foi entregue (${SITUACOES[situacao(o)]})`);
+    }catch(e){
+      if(e.status!==404){if(anteriorVista===n)anteriorVista=null;return} // sem conexão: pergunta de novo na próxima vez
+      t=`A OS nº ${n} não está neste programa.`;
+    }
+    if(anteriorVista===n)$('#infoAnterior').textContent=t;
+  },300);
+}
+// ---------- outras OS do mesmo cliente ----------
+let historicoDe='', relogioHistorico;
+function pedeHistorico(){
+  const cliente=limpa('cliente',fOS.elements.cliente.value), telefone=fOS.elements.telefone.value.replace(/\D/g,''), chaveH=[cliente,telefone,atual?.num||''].join('|');
+  if(fOS.hidden&&!atual&&!cliente){historicoDe='';$('#historico').hidden=true;return}
+  if(chaveH===historicoDe)return;
+  historicoDe=chaveH;clearTimeout(relogioHistorico);
+  if(cliente.length<3&&telefone.length<10){$('#historico').hidden=true;return}
+  relogioHistorico=setTimeout(async()=>{
+    let r;
+    try{r=await api('/api/clientes/historico?'+new URLSearchParams({cliente,telefone,num:atual?.num||''}))}
+    catch(e){if(historicoDe===chaveH){historicoDe='';$('#historico').hidden=true}return}
+    if(historicoDe===chaveH)mostraHistorico(r,cliente,telefone);
+  },350);
+}
+function mostraHistorico(r,cliente,telefone){
+  const q=$('#historico'), n=r.quantidade;
+  q.hidden=!n;if(!n){q.replaceChildren();return}
+  const titulo=document.createElement('b'), ul=document.createElement('ul');
+  titulo.textContent=atual?`Outras OS deste cliente: ${n}`:`Este cliente já tem ${n} OS`;
+  ul.replaceChildren(...r.os.map(o=>{
+    const li=document.createElement('li'), b=document.createElement('button');
+    b.type='button';b.textContent='nº '+o.num;b.title='Abrir a OS nº '+o.num;b.onclick=e=>{if(e.detail<2)abrir(o.num)};
+    // pessoas diferentes podem ter o mesmo nome, e uma família, o mesmo telefone
+    const outro=simples(o.cliente)!==simples(cliente)?`mesmo telefone, em nome de ${o.cliente}`:telefone.length>=10&&o.telefone.replace(/\D/g,'')!==telefone?`mesmo nome, outro telefone: ${o.telefone}`:'';
+    li.append(b,[data(o.data),equipamento(o),SITUACOES[o.status]+(o.saida?`, saiu ${haDias(o.saida)}`:''),outro].filter(Boolean).join(' · '));
+    return li;
+  }));
+  if(n>r.os.length){const li=document.createElement('li');li.textContent=`e mais ${n-r.os.length}. Para ver todas, busque pelo nome ou pelo telefone.`;ul.append(li)}
+  q.replaceChildren(titulo,ul);
 }
 // endereços escritos nos detalhes internos viram links para clicar; só http e https
 let linksNaTela='';
@@ -539,13 +785,39 @@ function mostraLinks(){
 // aguardando retirada, concluída ou cancelada não tem prioridade: a caixa se desmarca sozinha. Desistiu antes de salvar: volta como estava
 const semPrioridade=()=>['retirada','concluido','cancelado'].includes(fOS.elements.status.value);
 let tinhaPrioridade=false;
+// máquina entregue é OS concluída ou cancelada. Voltou para outra etapa: o nome sai. Desistiu antes de salvar: volta
+let nomeTirado='';
+const entregueSemFim=()=>!!fOS.elements.entregue.value.trim()&&!FINAIS.includes(fOS.elements.status.value);
 fOS.elements.status.onchange=()=>{
-  const caixa=fOS.elements.prioridade;
+  const caixa=fOS.elements.prioridade, quem=fOS.elements.entregue;
+  if(entregueSemFim()){nomeTirado=quem.value;quem.value=''}
+  else if(FINAIS.includes(fOS.elements.status.value)&&nomeTirado&&!quem.value.trim()){quem.value=nomeTirado;nomeTirado=''}
   if(semPrioridade()){tinhaPrioridade||=caixa.checked;caixa.checked=false}
   else if(tinhaPrioridade){caixa.checked=true;tinhaPrioridade=false}
   valida();if(!$('#avisoEntregue').hidden)fOS.elements.entregue.focus();
   if(fOS.elements.status.value==='cancelado'&&!fOS.elements.motivo.value.trim())fOS.elements.motivo.focus();
 };
+// preencheu quem entregou sem mudar a etapa: pergunta na hora como o serviço terminou
+let tocou={};
+document.addEventListener('pointerdown',e=>{tocou={botao:e.target.closest?.('button'),quando:performance.now()}},true);
+fOS.elements.entregue.onchange=()=>{
+  if(tocou.botao&&performance.now()-tocou.quando<700)return; // saiu do campo para clicar em um botão: o Salvar pergunta
+  if(entregueSemFim())perguntaFim();
+};
+const fim=$('#fim');
+function perguntaFim(){ // devolve true quando a etapa e o nome passam a combinar
+  if(fim.open)return Promise.resolve(false);
+  $('#fimTitulo').textContent='Entregue por '+fOS.elements.entregue.value.trim().toUpperCase();
+  fim.returnValue='';fim.showModal();
+  return new Promise(pronto=>{fim.onclose=()=>{
+    const r=fim.returnValue;
+    if(!r)return pronto(false);
+    if(r==='nao'){fOS.elements.entregue.value='';valida()}
+    else{fOS.elements.status.value=r;fOS.elements.status.onchange()}
+    marcaSujo();pronto(true);
+  }});
+}
+fim.onclick=e=>{const b=e.target.closest('button');if(b&&e.detail<2)fim.close(b.value)};
 $('#bItem').onclick=()=>{linhaItem().querySelector('.desc').focus();marcaSujo()};
 // clique que sobrou de um clique duplo na lista não pode acertar nada dentro da OS que acabou de abrir
 for(const t of ['mousedown','click','dblclick'])fOS.addEventListener(t,e=>{
@@ -568,9 +840,10 @@ function mostraData(){$('#data').textContent=data(atual?atual.data:hoje());mostr
 function mostraSaida(){
   const nome=limpa('entregue',fOS.elements.entregue.value), status=fOS.elements.status.value, concluida=atual?.status==='concluido';
   let dia='';
-  if(nome&&!(concluida&&!['concluido','cancelado'].includes(status)))
-    dia=atual?.saida||(!atual||nome!==atual.entregue||status==='concluido'&&!concluida?hoje():'');
+  if(nome)dia=atual?.saida||(!atual||nome!==atual.entregue||status==='concluido'&&!concluida?hoje():'');
   $('#saida').textContent=data(dia)||'—';
+  const v=dia&&status==='concluido'?noventaDias(dia):null;
+  $('#garantia90').textContent=v?`Entregue ${haDias(dia)}. ${maiuscula(v.texto)}`:'';$('#garantia90').className=v?.dentro?'dentro':'';
 }
 setInterval(mostraData,30000);
 
@@ -581,8 +854,8 @@ function preencher(o,pendentes=[],apagar=[]){
   fechaEstado();
   if(outraOS(o)){pendentes.forEach(f=>f.confirmar=true);apagar=[]} // foto da OS antiga só vai para esta se a pessoa confirmar
   esperaCampo=false;
-  edicao++;atual=o;chave=codigoUnico();enviados=new Set();
-  sujoDados=false;tinhaPrioridade=false;telSozinho=false;telAceito=null;itensRemovidos=[];$('#bDesfazer').hidden=true;
+  edicao++;atual=o;chave=codigoUnico();enviados=new Set();anteriorVista=null;historicoDe='';$('#historico').hidden=true;
+  sujoDados=false;tinhaPrioridade=false;nomeTirado='';telSozinho=false;telAceito=null;itensRemovidos=[];$('#bDesfazer').hidden=true;
   const v=o||{telefone:DDD};
   for(const k of Object.keys(CAMPOS)){
     if(k==='atendente'||k==='tecnico')montaPapel(k,v[k]);
@@ -881,7 +1154,7 @@ async function gravaDados(){
     }
     atual=r;enviados=new Set();
     if(mudancas===m){
-      sujoDados=false;tinhaPrioridade=false;
+      sujoDados=false;tinhaPrioridade=false;nomeTirado='';
       // com o cursor no campo, só o que está vazio é preenchido
       if(!manual&&(document.activeElement!==campoAut||!campoAut.value.trim()))poeValor(campoAut,formata(somaItens()));
     }
@@ -953,6 +1226,7 @@ async function gravaFotos(){
 // só pode ser chamada dentro de comTrava(); devolve true se a OS está no servidor
 async function salvar(){
   ajustaCampos();
+  if(entregueSemFim()&&!await perguntaFim())return false;
   if(!fOS.reportValidity())return false;
   if(lerItens().length>LIMITE_ITENS){avisa(`A OS não foi salva: o máximo é de ${LIMITE_ITENS} itens.`,'erro');return false}
   const ruim=problemaTel(campoTel.value);
@@ -1277,7 +1551,7 @@ $('#bCodigo').onclick=()=>comTrava(async()=>{
 });
 
 // ---------- logs: registro de alterações ----------
-const FEZ={os_nova:'Abriu a OS',os_alterada:'Alterou a OS',os_excluida:'Excluiu a OS',funcionario_novo:'Cadastrou o funcionário',funcionario_alterado:'Alterou o funcionário',
+const FEZ={os_nova:'Abriu a OS',os_alterada:'Alterou a OS',os_excluida:'Excluiu a OS',funcionario_novo:'Cadastrou o funcionário',funcionario_alterado:'Alterou o funcionário',funcionario_excluido:'Excluiu o funcionário',
   config:'Alterou as configurações',codigo:'Trocou o código de acesso',restauracao:'Restaurou um backup',aparelho_entrou:'Entrou com o código de acesso',aparelho_nome:'Mudou o nome de um aparelho'};
 const LOG={busca:$('#lBusca'),tipo:$('#lTipo'),aparelho:$('#lAparelho'),de:$('#lDe'),ate:$('#lAte')};
 let aparelhos=[], limiteLogs=100, pedidoLogs=0, logsNaTela='', relogioLogs;

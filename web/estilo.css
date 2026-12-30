@@ -33,6 +33,17 @@ header h1{font-size:18px;margin:0 auto 0 6px}
 #quadroRe{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 12px;border-radius:8px;background:#0a2f6b;color:#fff}
 #quadroRe[hidden]{display:none}#quadroRe b{font-size:20px;letter-spacing:.04em}
 #quadroRe label{flex-direction:row;align-items:center;gap:8px;margin:0;color:#fff}#quadroRe input{width:110px;color:#0b4db3;background:#fff}
+#infoAnterior{flex-basis:100%;font-size:14px}#infoAnterior:empty{display:none}
+#quadroAviso{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:6px 12px;border:1px solid #b9c9ea;border-radius:8px;background:#eef4fc;color:#0a2f6b;font-weight:600}
+#quadroAviso[hidden]{display:none}#quadroAviso.falta{border-color:#e3b36a;background:#fff6e6;color:#8a4b00}
+#bAvisei{border-color:#0b4db3;color:#0b4db3;font-weight:600}
+/* outras OS do mesmo cliente */
+#historico{padding:6px 12px 8px;border:1px solid #dde3ee;border-radius:8px;background:#f7f9fd;font-size:14px;color:#1c1e21}#historico[hidden]{display:none}
+#historico b{color:#0a2f6b}#historico ul{list-style:none;margin:2px 0 0;padding:0}#historico li{padding:2px 0;overflow-wrap:anywhere}#historico li button{padding:1px 8px;margin-right:6px;font-weight:700;color:#0b4db3}
+/* atalhos do campo Peças: põem ou tiram o texto; o campo continua livre */
+#bPecas{display:flex;flex-wrap:wrap;gap:4px}#bPecas button{padding:3px 9px;font-size:13px;border-radius:14px}#bPecas [aria-pressed=true]{background:#0b4db3;border-color:#0b4db3;color:#fff}
+#garantia90{font-size:13px;font-weight:600;color:#4a5570}#garantia90.dentro{color:#12703a}
+#lista .passo{display:block;margin-top:2px;font-size:12.5px;color:#4a5570}#lista .passo.falta{color:#8a4b00}
 #quadroMotivo{padding:8px 12px 10px;border:2px solid #d3170f;border-radius:8px;background:#fdeceb;color:#9d110b}#quadroMotivo textarea{min-height:60px}#quadroMotivo .falta{color:#9d110b}
 #periodos{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px}#periodos button{padding:4px;font-size:13px}
 #bLimpa{width:100%;margin-top:12px}
@@ -66,7 +77,7 @@ label{display:flex;flex-direction:column;font-size:12px;font-weight:600;gap:3px;
 #lista .tel{display:inline-flex;align-items:center;gap:2px;max-width:100%}#lista .zap{padding:5px;margin:-5px 0}
 .comBotao button{padding:0 12px;font-size:18px;line-height:1}
 input,select,textarea{padding:8px 10px;font:14px Bahnschrift,"DIN Alternate","Segoe UI",Arial,sans-serif;border:1px solid #d3dbe9;border-radius:8px;width:100%;color:#1c1e21;background:#fff;transition:border-color .15s,box-shadow .15s,background .15s}
-#vOS input:not([name=senha]),#vOS textarea:not([name=interno]),#funcNome,#aparNome,#lista td:nth-child(5),#vLoja [name=aviso],#vLoja [name=atencao]{text-transform:uppercase}
+#vOS input:not([name=senha]),#vOS textarea:not([name=interno]),#entrega input,#entrega textarea,#funcNome,#aparNome,#lista td:nth-child(5),#vLoja [name=aviso],#vLoja [name=atencao]{text-transform:uppercase}
 input::placeholder,textarea::placeholder{text-transform:none;color:#8a95ab}
 textarea{min-height:56px;resize:vertical}
 .relato{margin-bottom:8px}.relato textarea{min-height:70px}
@@ -92,7 +103,7 @@ fieldset.interno{border-left:5px solid #ffd60d}.interno textarea{min-height:80px
 .falta{color:#8a4b00;font-weight:600}
 #equipe{list-style:none;margin:0 0 10px;padding:0}
 #equipe li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #e3e6ea;overflow-wrap:anywhere}
-#equipe strong{min-width:160px}#equipe span{flex:1;color:#4a5570}#equipe .saiu{opacity:.65}
+#equipe strong{min-width:160px}#equipe span{flex:1;color:#4a5570}#equipe .saiu :is(strong,span){opacity:.65}#equipe .exclui{border-color:#e3b4b0;color:#b3261e}#equipe .exclui:hover{background:#fdeceb}
 #func,#apar{padding:20px;width:400px}
 #func .marca{flex-direction:row;align-items:center;gap:8px;font-size:14px;margin-top:10px;color:#1c1e21}
 #func .marca input{width:20px;height:20px;margin:0}
@@ -116,7 +127,7 @@ fieldset.interno{border-left:5px solid #ffd60d}.interno textarea{min-height:80px
 /* só as OS encerradas têm fundo colorido */
 #lista tr[data-s=concluido]{--fundo:#c9f0d2}#lista tr[data-s=cancelado]{--fundo:#fccdc8}
 /* marcas da ficha, ao lado do status: exclamação = prioridade, segunda etiqueta = balcão expresso */
-#lista .st{margin:1px 0}.st.expresso{background:#c25500;color:#fff}.st.reentrada{background:#0a2f6b;color:#fff}.st.garantia{background:#146c2e;color:#fff}#lista .st.reentrada+.st.garantia{display:block;width:fit-content}.urgente{margin-left:8px;color:#d3170f;font-size:22px;line-height:1;font-weight:900;vertical-align:middle}
+#lista .st{margin:1px 0}#lista button.st{position:relative;border:0}#lista button.st::before{content:"";position:absolute;inset:-8px -6px}#lista button.st::after{content:"";display:inline-block;width:5px;height:5px;margin:0 1px 3px 4px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}#lista button.st:hover{filter:brightness(.92)}#lista button.st:focus-visible{outline:3px solid #0b4db3}.st.expresso{background:#c25500;color:#fff}.st.reentrada{background:#0a2f6b;color:#fff}.st.garantia{background:#146c2e;color:#fff}#lista .st.reentrada+.st.garantia{display:block;width:fit-content}.urgente{margin-left:5px;color:#d3170f;font-size:22px;line-height:1;font-weight:900;vertical-align:middle}
 #lista tr[data-n]:focus-visible{outline:3px solid #0b4db3;outline-offset:-3px}
 #lista tbody tr[data-n]{cursor:pointer;background:var(--fundo,#fff)}
 #lista tbody tr[data-n]:hover{background:color-mix(in srgb,var(--fundo,#fff),#0b4db3 9%)}
@@ -147,6 +158,21 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 #zoom img{display:block;max-width:90vw;max-height:80vh;margin-bottom:8px}
 #deOnde{width:340px;padding:16px}#deOnde div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}#deOnde button{width:100%;min-height:46px;font-size:16px}
 #deOnde div button{display:grid;justify-items:center;gap:6px;padding:16px 8px;font-size:18px;font-weight:700;color:#0a2f6b;border-color:#0b4db3}#deOnde span{font-size:34px;line-height:1.1}
+/* status direto na lista: menu ao lado da etiqueta (no celular, no meio da tela), janela da entrega e pergunta da ficha */
+#menuStatus h2,#fim h2,#entrega h2{margin:0;font-size:18px;color:#0a2f6b;overflow-wrap:anywhere}
+#menuStatus{width:320px;padding:14px}#menuStatus h2{margin-bottom:8px}#menuStatus button{display:flex;align-items:center;width:100%;min-height:48px;margin-top:6px}
+#menuStatus button:disabled{opacity:1;cursor:default;background:#eef1f6}#menuStatus button:disabled::after{content:"atual";margin-left:auto;font-size:13px;color:#4a5570}
+#menuStatus.perto{width:250px;margin:0;padding:8px;box-shadow:0 8px 30px rgba(10,47,107,.35)}#menuStatus.perto::backdrop{background:none}
+#menuStatus.perto h2{margin:2px 6px 4px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#menuStatus.perto button{min-height:34px;margin-top:2px;padding:4px 8px;border-color:transparent}
+#menuStatus button:enabled:hover,#fim button:hover{background:#eef4fc}
+#fim{width:340px;padding:18px}#fim p{margin:4px 0 10px}#fim button{width:100%;min-height:48px;margin-top:8px}#fim .st,#menuStatus:not(.perto) .st{font-size:15px;padding:3px 12px}
+#menuStatus #menuAvisei{margin-top:8px;border-color:#0b4db3;color:#0b4db3;font-weight:600}#menuStatus #menuAvisei[hidden]{display:none}
+#entrega{width:420px;padding:18px}#entrega p{margin:2px 0 12px}#entregaOS{color:#4a5570}#entrega label{margin-bottom:10px;font-size:13px}#entrega textarea{min-height:64px}
+.como{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px;color:#0a2f6b}.como b{grid-column:1/-1;font-size:13px}
+#entrega .como label{grid-column:auto;flex-direction:row;align-items:center;gap:8px;min-height:44px;padding:4px 10px;border:2px solid #cdd6e4;border-radius:8px;font-size:14px;cursor:pointer}.como input{width:18px;height:18px;margin:0;flex:none}
+#entrega .como .concluido:has(:checked){border-color:#146c2e;background:#e4f5e9;color:#0f5423}#entrega .como .cancelado:has(:checked){border-color:#d3170f;background:#fdeceb;color:#9d110b}
+#entregaNomes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}#entrega .bar{padding-top:12px;border-top:1px solid #e3e6ea}#entrega .bar button{min-height:42px}#entregaNomes button{min-height:38px}#entregaNomes [aria-pressed=true]{background:#0b4db3;border-color:#0b4db3;color:#fff}
+#entrega .bar{margin:0}#entrega #entregaErro{margin:4px 0 8px}#entregaErro:empty{display:none}
 #folhaPronta{padding:20px;width:360px;text-align:center}#folhaPronta h2{margin:0 0 14px;font-size:20px;color:#0a2f6b}#folhaPronta button{width:100%;min-height:44px}#folhaPronta #folhaImprime{min-height:58px;font-size:18px}#folhaDica{margin:14px 0;color:#4a5570;font-size:14px}
 #conflito{padding:20px;width:560px}
 #conflito h2,#fEntrar h2,#resultado h2,#func h2,#apar h2{margin:0 0 8px;font-size:18px;color:#0a2f6b}
@@ -177,6 +203,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 #enderecos li{font-weight:700;user-select:all}
 [hidden]{display:none!important}
 @media(min-width:641px){
+  .campo.c6{grid-column:span 6}
   #vOS fieldset{padding:8px 12px 10px;margin-bottom:8px}
   #vOS .g{gap:6px 8px}
   #vOS input,#vOS select,#vOS textarea,#vOS output:is(#data,#saida){padding:5px 9px}
@@ -209,7 +236,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
   input,select,textarea,output:is(#data,#saida){font-size:16px} /* menor que isso, o iPhone dá zoom sozinho ao tocar no campo */
   button{min-height:40px}
   #bZap{width:52px}#lista .zap{padding:9px 14px;margin:-9px 0}#lista .zap svg{width:24px;height:24px}
-  .foto button,#itens button{min-height:36px}
+  .foto button,#itens button{min-height:36px}#bPecas button{min-height:40px;padding:5px 13px;font-size:15px;border-radius:20px}#bPecas{gap:7px;margin-top:3px}#historico li{padding:4px 0}#historico li button{padding:4px 12px}#quadroAviso button{flex:1 1 auto}
   .colValor{width:112px}.colX{width:44px}
   #origem{grid-column:span 12}
   #equipe li,#aparelhos li{flex-wrap:wrap}#equipe strong,#aparelhos strong{min-width:0}#aparelhos span{flex-basis:100%;order:3}#aparelhos button{margin-left:auto}
@@ -217,7 +244,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
   .verOS{min-height:32px}#logFiltros label{flex-basis:130px}#logFiltros :is(input,select,button){height:42px}#logFiltros label:first-child{flex-basis:100%}
 }
 /* a lista olha o espaço que ela tem, e não a janela: a barra lateral também ocupa lugar */
-@container lista (max-width:1200px){#lista th:nth-child(10){width:186px}}
+@container lista (max-width:1200px){#lista th:nth-child(10){width:189px}#lista td:nth-child(10){padding-right:2px}}
 @container lista (max-width:1000px){
   /* cada OS vira um cartão */
   #lista,#lista tbody{display:block;background:none}

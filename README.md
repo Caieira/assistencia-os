@@ -8,11 +8,15 @@ Só usa Python 3 (biblioteca padrão) e SQLite no servidor, e HTML, CSS e JavaSc
 
 ## O que faz
 - Ordens de serviço com cliente, equipamento, itens, valor somado sozinho, fotos e estado do aparelho.
-- Etapas: em andamento, aguardando aprovação, aguardando peças, aguardando retirada, concluído e cancelado. Cancelar pede o motivo.
+- Etapas: em andamento, aguardando aprovação, aguardando peças, aguardando retirada, concluído e cancelado. O status muda direto na lista. Concluir pede quem entregou, e cancelar pede o motivo.
 - WhatsApp: um ícone ao lado do telefone abre a conversa no aplicativo instalado, sem o WhatsApp Web.
 - Marcas de prioridade, de serviço feito na hora (balcão expresso), de garantia e de re-entrada, quando o aparelho volta com problema.
 - As OS finalizadas de cada mês ficam em uma aba fechada; a do mês atual vem aberta.
-- Busca por número, nome ou telefone, e filtros por etapa, período e técnico.
+- Busca por número, nome, telefone ou equipamento, e filtros por etapa, período e técnico.
+- Aviso ao cliente: marca quando ele foi avisado de que o aparelho está pronto, e a lista mostra há quantos dias.
+- Mostra há quantos dias a OS está parada na mesma etapa e, depois da entrega, até quando vão os 90 dias.
+- A ficha mostra as outras OS do mesmo cliente, pelo nome ou pelo telefone.
+- A senha do aparelho do cliente é apagada quando ele é entregue.
 - Impressão em uma folha A4, com espaço para assinatura.
 - Completa nomes de clientes e descrições com o que já foi escrito em outras OS.
 - Registro de alterações, com data, hora e aparelho.

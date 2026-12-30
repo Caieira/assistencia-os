@@ -102,8 +102,8 @@ STATUS = {'andamento': 'Em andamento', 'aprovacao': 'Aguardando aprovação', 'p
           'retirada': 'Aguardando retirada', 'concluido': 'Concluído', 'cancelado': 'Cancelado'}
 SITUACOES = ('sem_tecnico', *STATUS)
 SITUACAO = "CASE WHEN status='andamento' AND tecnico='' THEN 'sem_tecnico' ELSE status END"
-# ainda há serviço a fazer: só nestas o prazo de entrega pode vencer
-EM_SERVICO = "status IN ('andamento','aprovacao','pecas')"
+# só nestas o prazo de entrega pode vencer: esperando a aprovação do cliente, o atraso não é da loja
+PRAZO_CORRE = "status IN ('andamento','pecas')"
 DIAS_ABANDONO = 90
 ATENCOES = {  # filtro: condição, com :hoje e :limite (hoje menos os dias do quadro de atenção)
     'prioridade': "prioridade=1 AND status NOT IN ('concluido','cancelado')",
@@ -111,10 +111,11 @@ ATENCOES = {  # filtro: condição, com :hoje e :limite (hoje menos os dias do q
     'expresso': "expresso=1 AND status NOT IN ('concluido','cancelado')",
     'reentrada': 'reentrada=1',
     'garantia': "garantia=1 AND status NOT IN ('concluido','cancelado')",
-    'atrasadas': f"prazo<>'' AND prazo<:hoje AND {EM_SERVICO}",
-    'hoje': f'prazo=:hoje AND {EM_SERVICO}',
+    'atrasadas': f"prazo<>'' AND prazo<:hoje AND {PRAZO_CORRE}",
+    'hoje': f'prazo=:hoje AND {PRAZO_CORRE}',
     'paradas': "status='retirada' AND pronta_em<>'' AND substr(pronta_em,1,10)<=:limite",
 }
+FINAIS = ('concluido', 'cancelado')
 SEM_PRIORIDADE = ('retirada', 'concluido', 'cancelado')  # o serviço acabou: a marca sai sozinha
 # na lista: as que estão em aberto (qualquer etapa), depois as finalizadas (concluídas e canceladas, misturadas).
 # a ordem escolhida vale dentro de cada parte; na normal, em aberto pelo número e a última finalizada primeiro
@@ -123,7 +124,7 @@ FINALIZADA = "status IN ('concluido','cancelado')"
 MES_FINAL = "substr(CASE WHEN status_em<>'' THEN status_em ELSE data END,1,7)"
 MES_FECHADO = f"({FINALIZADA} AND {MES_FINAL}<>'' AND {MES_FINAL}<:mes)"
 RESUMO = ('num,data,cliente,telefone,categoria,equipamento,tecnico,prazo,saida,status,prioridade,expresso,reentrada,garantia,'
-          'total_centavos,versao')
+          'status_em,avisado_em,total_centavos,versao')
 ORDENS = {
     '': f"CASE WHEN {FINALIZADA} THEN status_em ELSE '' END DESC, num DESC", 'antigas': 'num', 'maior': 'total_centavos DESC, num DESC', 'menor': 'total_centavos, num DESC',
     'prazo': "prazo='', prazo, num DESC", 'cliente': 'busca_cliente, num DESC',
@@ -135,7 +136,7 @@ MAX_NOME = 60
 ACOES = {
     'criadas': ('os_nova',), 'alteradas': ('os_alterada',), 'excluidas': ('os_excluida',),
     'fotos': ('foto_nova', 'foto_excluida'),
-    'ajustes': ('funcionario_novo', 'funcionario_alterado', 'config', 'codigo', 'restauracao'),
+    'ajustes': ('funcionario_novo', 'funcionario_alterado', 'funcionario_excluido', 'config', 'codigo', 'restauracao'),
     'aparelhos': ('aparelho_entrou', 'aparelho_nome'),
 }
 NOMES_CATEGORIA = {'notebook': 'Notebook', 'computador': 'Computador', 'notebook_gamer': 'Notebook gamer',
@@ -336,6 +337,11 @@ def le_os(corpo, atual=None):
         raise ErroHttp(400, 'Status da OS inválido.')
     if o['status'] == 'concluido' and not o['entregue'].strip():
         raise ErroHttp(400, 'Para concluir, preencha em "Entregue por" o nome de quem entregou a máquina ao cliente.')
+    if o['entregue'].strip() and o['status'] not in FINAIS:
+        if not (atual and atual['status'] in FINAIS and o['entregue'] == atual['entregue']):
+            raise ErroHttp(400, '"Entregue por" está preenchido: mude o status para Concluído ou Cancelado. '
+                                'Se a máquina ainda não saiu, abra a OS e apague o nome.')
+        o['entregue'] = ''  # reaberta: a máquina voltou, e aquela entrega não vale mais
     if o['status'] != 'cancelado':
         o['motivo'] = ''
     elif not o['motivo'].strip() and not (atual and atual['status'] == 'cancelado' and not atual['motivo']):
@@ -344,13 +350,34 @@ def le_os(corpo, atual=None):
     if o['status'] in SEM_PRIORIDADE:
         o['prioridade'] = False  # terminou: não há mais o que apressar
     o['saida'] = data_de_saida(o, atual)
+    if entregue(o):
+        o['senha'] = ''  # a máquina já saiu: a loja não precisa mais da senha do cliente
+    o['avisado_em'] = quando_avisou(corpo.get('avisado'), o['status'], atual)
     return o
+
+
+def entregue(o):
+    """A máquina saiu da loja. Cancelada sem o nome de quem entregou ainda está aqui."""
+    return o['status'] in FINAIS and bool(o['entregue'].strip())
+
+
+def quando_avisou(avisado, status, atual):
+    """Hora em que a loja avisou o cliente que a máquina está pronta. True = avisou agora, False = desfaz."""
+    if avisado is not None and not isinstance(avisado, bool):
+        raise ErroHttp(400, 'Aviso ao cliente: use sim ou não.')
+    if avisado and status != 'retirada':
+        raise ErroHttp(400, 'O aviso ao cliente só vale em Aguardando retirada.')
+    if avisado:
+        return agora()
+    # voltou para o serviço: quando ficar pronta de novo, precisa de outro aviso
+    if avisado is False or not atual or status not in ('retirada', *FINAIS):
+        return ''
+    return atual['avisado_em']
 
 
 def data_de_saida(novo, antes=None):
     """Dia em que preencheram quem entregou a máquina. Corrigir o nome não muda a data; apagar o nome a apaga."""
-    voltou = antes and antes['status'] == 'concluido' and novo['status'] not in ('concluido', 'cancelado')
-    if not novo['entregue'].strip() or voltou:
+    if not novo['entregue'].strip():
         return ''
     if antes and antes['saida']:
         return antes['saida']
@@ -537,9 +564,15 @@ def migracao_13(con):
     con.execute("ALTER TABLE os ADD COLUMN motivo TEXT NOT NULL DEFAULT ''")
 
 
+def migracao_14(con):
+    """Aviso ao cliente de que a máquina está pronta. E a senha do cliente sai das OS já entregues."""
+    con.execute("ALTER TABLE os ADD COLUMN avisado_em TEXT NOT NULL DEFAULT ''")
+    con.execute("UPDATE os SET senha='' WHERE status IN ('concluido','cancelado') AND trim(entregue)<>''")
+
+
 # Para mudar o esquema: acrescentar uma função aqui, nunca editar as anteriores.
 MIGRACOES = [migracao_1, migracao_2, migracao_3, migracao_4, migracao_5, migracao_6, migracao_7, migracao_8, migracao_9,
-             migracao_10, migracao_11, migracao_12, migracao_13]
+             migracao_10, migracao_11, migracao_12, migracao_13, migracao_14]
 
 
 def cadastra_das_os(con):
@@ -687,7 +720,7 @@ def os_json(con, num):
         **{c: o[c] for c in CAMPOS}, **{c: bool(o[c]) for c in MARCAS}, 'itens': o['itens'],
         'fotos': [{'id': f['id'], 'url': '/api/fotos/' + f['id']} for f in fotos],
         'soma_centavos': o['soma_centavos'], 'total_centavos': o['total_centavos'],
-        'status_em': o['status_em'], 'pronta_em': o['pronta_em'], 'saida': o['saida'],
+        'status_em': o['status_em'], 'pronta_em': o['pronta_em'], 'saida': o['saida'], 'avisado_em': o['avisado_em'],
     }
 
 
@@ -695,7 +728,7 @@ def colunas_os(o):
     soma = sum(centavos(i['valor']) for i in o['itens'])
     return {
         **{c: o[c] for c in CAMPOS}, **{c: int(o[c]) for c in MARCAS},
-        'saida': o['saida'], 'itens': json.dumps(o['itens'], ensure_ascii=False),
+        'saida': o['saida'], 'avisado_em': o['avisado_em'], 'itens': json.dumps(o['itens'], ensure_ascii=False),
         'soma_centavos': soma,
         'total_centavos': centavos(o['autorizado']) if o['autorizado'] else soma,
         'busca_cliente': simples(o['cliente']), 'busca_telefone': digitos(o['telefone']),
@@ -758,6 +791,10 @@ def data_br(v):
     return '/'.join(reversed(v.split('-'))) if v else ''
 
 
+def momento_br(v):
+    return f'{data_br(v[:10])} {v[11:16]}' if v else ''
+
+
 def mudou_itens(antes, depois):
     """Só as linhas que mudaram. Se só a ordem mudou, a lista toda."""
     if antes == depois:
@@ -784,6 +821,7 @@ def mudancas_da_os(antes, depois):
     r += mudou('Categoria', *(NOMES_CATEGORIA.get(o['categoria'], '') for o in (antes, depois)))
     r += mudou('Prazo de entrega', data_br(antes['prazo']), data_br(depois['prazo']))
     r += mudou('Data de saída', data_br(antes['saida']), data_br(depois['saida']))
+    r += mudou('Cliente avisado', momento_br(antes['avisado_em']), momento_br(depois['avisado_em']))
     r += mudou_itens(antes['itens'], depois['itens'])
     r += mudou('Valor autorizado', *('R$ ' + o['autorizado'] if o['autorizado'] else 'soma dos itens' for o in (antes, depois)))
     for c, nome in MARCAS.items():
@@ -1366,6 +1404,10 @@ def le_os_do_backup(o):
         if r['entregue'].strip():
             boa = isinstance(o.get('saida'), str) and prazo_valido(o['saida'])
             r['saida'] = o['saida'] if boa else r['status_em'][:10] if r['status'] == 'concluido' else ''
+        if entregue(r):
+            r['senha'] = ''
+        r['avisado_em'] = (o['avisado_em'] if r['status'] in ('retirada', *FINAIS) and momento_valido(o.get('avisado_em'))
+                           else '')
 
         fotos = o.get('fotos') or []
         if not isinstance(fotos, list) or not all(isinstance(f, str) and ID_FOTO.fullmatch(f) for f in fotos):
@@ -1891,6 +1933,11 @@ def entrar(h):
                                               f'Max-Age={UM_ANO}')])
 
 
+def maquina(categoria, equipamento):
+    """Texto em que a busca procura o equipamento: com o nome da categoria, como aparece na lista."""
+    return simples(f"{NOMES_CATEGORIA[categoria] if categoria and categoria != 'outro' else ''} {equipamento}")
+
+
 @rota('GET', '/api/os')
 def listar(h):
     try:
@@ -1911,7 +1958,7 @@ def listar(h):
     hoje = date.today()
     onde = 'excluida IS NULL'
     valores = {'hoje': hoje.isoformat(), 'limite': (hoje - timedelta(days=DIAS_ABANDONO)).isoformat(), 'n': n, 'q': q,
-               'situacao': situacao, 'quantas': min(limite, 1000), 'mes': hoje.isoformat()[:7]}
+               'texto': 0, 'situacao': situacao, 'quantas': min(limite, 1000), 'mes': hoje.isoformat()[:7]}
     separa = h.consulta.get('meses', '') == '1'
     abertos = set(filter(None, h.consulta.get('abertos', '').split(',')))
     if not all(re.fullmatch(r'[0-9]{4}-[0-9]{2}', m) for m in abertos):
@@ -1935,9 +1982,14 @@ def listar(h):
             onde += ' OR instr(busca_telefone,:n)>0'
         onde += ')'
     elif q:
-        onde += ' AND instr(busca_cliente,:q)>0'
+        # o nome do cliente contém o texto, ou o equipamento (com a categoria) contém todas as palavras
+        palavras = {f'p{i}': p for i, p in enumerate(q.split()[:20])}
+        onde += (' AND (instr(busca_cliente,:q)>0 OR '
+                 + ' AND '.join(f'instr(maquina(categoria,equipamento),:{p})>0' for p in palavras) + ')')
+        valores |= palavras | {'texto': 1}
     with leitura() as con:
         con.create_function('simples', 1, simples, deterministic=True)
+        con.create_function('maquina', 2, maquina, deterministic=True)
         # quantas há em cada botão, com a busca, as datas e as pessoas escolhidas
         avisos = {a: con.execute(f'SELECT COUNT(*) FROM os WHERE {onde} AND {condicao}', valores).fetchone()[0]
                   for a, condicao in ATENCOES.items()}
@@ -1952,7 +2004,7 @@ def listar(h):
 
         def resumos(condicao, **mais):
             linhas = con.execute(f'SELECT {RESUMO} FROM os WHERE {condicao} ORDER BY CAST(num AS TEXT)=:n DESC, '
-                                 f'{FINALIZADA}, {ORDENS[ordem]} LIMIT :quantas', {**valores, **mais})
+                                 f':texto AND instr(busca_cliente,:q)=0, {FINALIZADA}, {ORDENS[ordem]} LIMIT :quantas', {**valores, **mais})
             return [{**r, **{c: bool(r[c]) for c in MARCAS}} for r in map(dict, linhas)]
         meses = []
         if separa:
@@ -2103,6 +2155,22 @@ def clientes(h):
     h.json(200, {'clientes': sorted(unicos.values(), key=lambda c: simples(c['cliente']))})
 
 
+@rota('GET', '/api/clientes/historico')
+def historico(h):
+    """Outras OS do mesmo cliente: mesmo nome ou mesmo telefone completo, a mais nova primeiro."""
+    nome, tel, num = simples(h.consulta.get('cliente', '')), digitos(h.consulta.get('telefone', '')), h.consulta.get('num', '')
+    if num and not re.fullmatch(NUM, num):
+        raise ErroHttp(400, 'Número de OS inválido.')
+    onde = ("excluida IS NULL AND num<>:num AND (:nome<>'' AND busca_cliente=:nome "
+            "OR length(:tel)>=10 AND busca_telefone=:tel)")
+    valores = {'nome': nome, 'tel': tel, 'num': int(num or 0)}
+    with leitura() as con:
+        quantidade = con.execute(f'SELECT COUNT(*) FROM os WHERE {onde}', valores).fetchone()[0]
+        lista = [dict(r) for r in con.execute('SELECT num,data,cliente,telefone,categoria,equipamento,status,saida FROM os '
+                                              f'WHERE {onde} ORDER BY num DESC LIMIT 5', valores)]
+    h.json(200, {'os': lista, 'quantidade': quantidade})
+
+
 @rota('GET', '/api/estados')
 def estados(h):
     """Descrições do estado do equipamento já usadas, para a tela completar o que está sendo digitado."""
@@ -2180,6 +2248,20 @@ def alterar_funcionario(h, ident):
             anota(con, h, 'funcionario_alterado', cliente=nome, detalhes=diferente)
         resposta = grava_funcionario(con, ident, nome, marcas)
     h.json(200, resposta)
+
+
+@rota('DELETE', '/api/funcionarios/' + NUM)
+def excluir_funcionario(h, ident):
+    """Só tira da lista: as OS guardam o nome escrito e continuam iguais."""
+    ident = int(ident)
+    with escrita() as con:
+        r = con.execute('SELECT * FROM funcionarios WHERE id=?', (ident,)).fetchone()
+        if not r:
+            raise ErroHttp(404, 'Este funcionário não está mais na lista.')
+        con.execute('DELETE FROM funcionarios WHERE id=?', (ident,))
+        anota(con, h, 'funcionario_excluido', cliente=r['nome'])
+        sobe_revisao(con)
+    h.json(200, {'ok': True})
 
 
 def config_json(h, con):
@@ -2354,7 +2436,8 @@ def baixar_backup(h):
         for r in con.execute('SELECT * FROM os WHERE excluida IS NULL ORDER BY num'):
             lista.append({'num': r['num'], 'data': r['data'], **{c: r[c] for c in CAMPOS},
                           **{c: bool(r[c]) for c in MARCAS}, 'status_em': r['status_em'],
-                          'pronta_em': r['pronta_em'], 'saida': r['saida'], 'itens': json.loads(r['itens']), 'fotos': fotos.get(r['num'], [])})
+                          'pronta_em': r['pronta_em'], 'saida': r['saida'], 'avisado_em': r['avisado_em'],
+                          'itens': json.loads(r['itens']), 'fotos': fotos.get(r['num'], [])})
         primeira = {'loja': {'aviso': config(con, 'aviso'), 'atencao': config(con, 'atencao')},
                     'proximo': int(config(con, 'proximo')), 'maior_usado': maior_usado(con),
                     'funcionarios': [{c: f[c] for c in ('nome', *PAPEIS, 'ativo')} for f in funcionarios_json(con)],
